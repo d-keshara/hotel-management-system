@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head('Secure checkout')}">
-    <title>Secure checkout</title>
+<head th:replace="~{fragments/head :: head('Review and pay')}">
+    <title>Review and pay</title>
 </head>
 <body class="page-flow">
 
@@ -9,13 +9,12 @@
 
 <main class="app-content container my-4 my-md-5">
 
-    <!-- Header + progress -->
     <section class="pay-hero mb-4">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div class="flow-rise">
                 <span class="flow-kicker"><i class="bi bi-shield-lock-fill"></i> Protected checkout</span>
-                <h1 class="flow-title mb-1">Secure checkout</h1>
-                <p class="mb-0 opacity-75 small">Your card is checked and sent straight to the payment gateway. We never store your card number or CVV.</p>
+                <h1 class="flow-title mb-1">Review and pay</h1>
+                <p class="mb-0 opacity-75 small">Check your stay, then pay securely on our payment partner's page. You'll come straight back here.</p>
             </div>
             <ol class="flow-steps flow-steps-compact" aria-label="Checkout progress">
                 <li class="is-done"><span class="dot"><i class="bi bi-check-lg"></i></span><span class="lbl">Reservation</span></li>
@@ -25,349 +24,89 @@
         </div>
     </section>
 
+    <div th:replace="~{fragments/alerts :: alerts}"></div>
+
     <div class="row g-4">
-        <!-- ================= PAYMENT FORM ================= -->
-        <div class="col-lg-8 order-2 order-lg-1">
-            <div class="flow-panel reveal">
-                <div th:replace="~{fragments/alerts :: alerts}"></div>
-
-                <div th:if="${attemptsLeft != null and attemptsLeft > 0 and attemptsLeft < 3}" class="pay-warning mb-3">
-                    <i class="bi bi-exclamation-triangle-fill"></i>
-                    <span>For your security, checkout pauses for 15 minutes after repeated failed attempts.
-                        <strong th:text="${attemptsLeft + (attemptsLeft == 1 ? ' attempt' : ' attempts') + ' left.'}">2 attempts left.</strong></span>
+        <!-- Stay details -->
+        <div class="col-lg-7">
+            <section class="flow-panel reveal">
+                <header class="flow-panel-head">
+                    <span class="flow-num">1</span>
+                    <div><h2>Your stay</h2><p th:text="${#lists.size(bookings) == 1 ? '1 room' : #lists.size(bookings) + ' rooms'}">1 room</p></div>
+                </header>
+                <div th:each="b : ${bookings}" class="review-item">
+                    <img th:if="${b.room.coverImage != null}" th:src="@{${b.room.coverImage}}" alt="">
+                    <div class="flex-grow-1 min-w-0">
+                        <strong class="d-block" th:text="${b.hotel.name}">Hotel</strong>
+                        <small class="text-muted d-block" th:text="${b.room.roomType + ' · Room ' + b.room.roomNumber + ' · ' + b.hotel.location}">Room</small>
+                        <div class="review-dates">
+                            <span><i class="bi bi-box-arrow-in-right"></i> <span th:text="${#temporals.format(b.checkInDate, 'EEE dd MMM yyyy')}"></span></span>
+                            <span><i class="bi bi-box-arrow-right"></i> <span th:text="${#temporals.format(b.checkOutDate, 'EEE dd MMM yyyy')}"></span></span>
+                            <span><i class="bi bi-people"></i> <span th:text="${b.guestSummary}"></span></span>
+                        </div>
+                        <small th:if="${b.appliedDiscount}" class="d-block text-success mt-1"><i class="bi bi-tag"></i> <span th:text="${b.appliedDiscount}"></span></small>
+                        <small th:if="${b.amountPaid > 0}" class="d-block text-muted" th:text="${'Already paid $' + #numbers.formatDecimal(b.amountPaid, 1, 2)}"></small>
+                    </div>
+                    <strong class="review-price" th:text="${'$' + #numbers.formatDecimal(b.amountToPay, 1, 'COMMA', 2, 'POINT')}">$0</strong>
                 </div>
+            </section>
 
-                <div class="row g-4 align-items-center mb-2">
-                    <!-- Card preview (flips to show the CVV) -->
-                    <div class="col-md-6">
-                        <div class="card3d" id="card3d" aria-hidden="true">
-                            <div class="card3d-inner">
-                                <div class="card3d-face card3d-front" id="cardFront">
-                                    <div class="d-flex justify-content-between align-items-start">
-                                        <span class="card-chip"></span>
-                                        <span class="card-brand" id="previewBrand"><i class="bi bi-credit-card-2-front"></i></span>
-                                    </div>
-                                    <i class="bi bi-wifi card-contactless"></i>
-                                    <div class="card-number" id="previewNumber">&bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull;</div>
-                                    <div class="d-flex justify-content-between align-items-end">
-                                        <div><small>Card holder</small><span id="previewName">YOUR NAME</span></div>
-                                        <div class="text-end"><small>Expires</small><span id="previewExpiry">MM/YY</span></div>
-                                    </div>
-                                </div>
-                                <div class="card3d-face card3d-back">
-                                    <div class="card-stripe"></div>
-                                    <div class="card-sign"><span id="previewCvv">&bull;&bull;&bull;</span></div>
-                                    <small class="card-back-note">Security code - never stored</small>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Accepted brands + demo cards -->
-                    <div class="col-md-6">
-                        <div class="accepted">
-                            <small class="text-muted d-block mb-2">We accept</small>
-                            <div class="d-flex gap-2 mb-3">
-                                <span class="brand-pill" data-brand="VISA">VISA</span>
-                                <span class="brand-pill" data-brand="MASTERCARD">Mastercard</span>
-                                <span class="brand-pill" data-brand="AMEX">AMEX</span>
-                            </div>
-                            <div class="demo-box">
-                                <div class="d-flex align-items-center gap-2 mb-2">
-                                    <i class="bi bi-info-circle-fill"></i>
-                                    <strong class="small">Demo gateway - no real money moves</strong>
-                                </div>
-                                <small class="d-block text-muted mb-2">Tap a test card to fill it in:</small>
-                                <div class="d-flex flex-wrap gap-2">
-                                    <button type="button" class="demo-card ok" data-number="4242424242424242">Visa &middot; approved</button>
-                                    <button type="button" class="demo-card ok" data-number="5555555555554444">Mastercard &middot; approved</button>
-                                    <button type="button" class="demo-card ok" data-number="378282246310005">Amex &middot; approved</button>
-                                    <button type="button" class="demo-card bad" data-number="4000000000000002">Declined</button>
-                                    <button type="button" class="demo-card bad" data-number="4000000000009995">No funds</button>
-                                    <button type="button" class="demo-card bad" data-number="4000000000000127">Wrong CVV</button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <form th:action="@{/payments/checkout}" method="post" id="payForm" novalidate autocomplete="on">
-                    <input type="hidden" name="bookingIds" th:each="b : ${bookings}" th:value="${b.id}">
-
-                    <div class="row g-3 mt-1">
-                        <div class="col-12">
-                            <label class="luxe-form-label" for="cardHolder">Name on card</label>
-                            <div class="pay-field">
-                                <i class="bi bi-person"></i>
-                                <input type="text" id="cardHolder" name="cardHolder" th:value="${cardHolder}"
-                                       th:classappend="${errorField == 'cardHolder'} ? 'is-invalid'"
-                                       autocomplete="cc-name" required maxlength="60" placeholder="As printed on the card" spellcheck="false">
-                                <span class="pay-ok"><i class="bi bi-check-circle-fill"></i></span>
-                            </div>
-                            <div class="pay-msg" data-for="cardHolder"></div>
-                        </div>
-                        <div class="col-12">
-                            <label class="luxe-form-label" for="cardNumber">Card number</label>
-                            <div class="pay-field">
-                                <i class="bi bi-credit-card"></i>
-                                <input type="text" id="cardNumber" name="cardNumber" inputmode="numeric"
-                                       th:classappend="${errorField == 'cardNumber'} ? 'is-invalid'"
-                                       autocomplete="cc-number" required maxlength="23" placeholder="1234 5678 9012 3456">
-                                <span class="pay-brand-tag" id="brandTag"></span>
-                                <span class="pay-ok"><i class="bi bi-check-circle-fill"></i></span>
-                            </div>
-                            <div class="pay-msg" data-for="cardNumber"></div>
-                        </div>
-                        <div class="col-6">
-                            <label class="luxe-form-label" for="expiry">Expiry date</label>
-                            <div class="pay-field">
-                                <i class="bi bi-calendar3"></i>
-                                <input type="text" id="expiry" name="expiry" inputmode="numeric"
-                                       th:classappend="${errorField == 'expiry'} ? 'is-invalid'"
-                                       autocomplete="cc-exp" required maxlength="5" placeholder="MM/YY">
-                                <span class="pay-ok"><i class="bi bi-check-circle-fill"></i></span>
-                            </div>
-                            <div class="pay-msg" data-for="expiry"></div>
-                        </div>
-                        <div class="col-6">
-                            <label class="luxe-form-label" for="cvv">Security code <i class="bi bi-question-circle text-muted" title="3 digits on the back of the card (4 on the front for Amex)"></i></label>
-                            <div class="pay-field">
-                                <i class="bi bi-lock"></i>
-                                <input type="password" id="cvv" name="cvv" inputmode="numeric"
-                                       th:classappend="${errorField == 'cvv'} ? 'is-invalid'"
-                                       autocomplete="cc-csc" required maxlength="4" placeholder="3 digits">
-                                <span class="pay-ok"><i class="bi bi-check-circle-fill"></i></span>
-                            </div>
-                            <div class="pay-msg" data-for="cvv"></div>
-                        </div>
-                    </div>
-
-                    <button type="submit" class="btn btn-luxe-gold w-100 py-3 fs-6 mt-4 pay-btn" id="payBtn">
-                        <i class="bi bi-lock-fill"></i> Pay <span th:text="${'$' + #numbers.formatDecimal(total, 1, 'COMMA', 2, 'POINT')}">$0.00</span> now
-                    </button>
-                    <div class="pay-trust">
-                        <span><i class="bi bi-shield-check"></i> Fraud protection</span>
-                        <span><i class="bi bi-lightning-charge"></i> Instant confirmation</span>
-                        <span><i class="bi bi-incognito"></i> Card never stored</span>
-                    </div>
-                </form>
-            </div>
+            <section class="flow-panel reveal">
+                <header class="flow-panel-head">
+                    <span class="flow-num">2</span>
+                    <div><h2>How payment works</h2><p>Your card details go to the payment page, not to the hotel</p></div>
+                </header>
+                <ol class="redirect-steps">
+                    <li><span><i class="bi bi-box-arrow-up-right"></i></span><div><strong>Go to AuraPay</strong><small>Our payment partner's secure page opens.</small></div></li>
+                    <li><span><i class="bi bi-credit-card-2-front"></i></span><div><strong>Pay by card</strong><small>Visa, Mastercard or Amex, then confirm with a one-time code.</small></div></li>
+                    <li><span><i class="bi bi-arrow-return-left"></i></span><div><strong>Come back confirmed</strong><small>You return here with your receipt - booking confirmed instantly.</small></div></li>
+                </ol>
+            </section>
         </div>
 
-        <!-- ================= ORDER SUMMARY ================= -->
-        <div class="col-lg-4 order-1 order-lg-2">
+        <!-- Pay -->
+        <div class="col-lg-5">
             <aside class="flow-summary reveal reveal-right">
                 <div class="flow-summary-head">
                     <i class="bi bi-receipt fs-3"></i>
-                    <div><small>Order summary</small><strong th:text="${#lists.size(bookings) == 1 ? '1 room' : #lists.size(bookings) + ' rooms'}">1 room</strong></div>
+                    <div><small>Total to pay</small><strong th:text="${'$' + #numbers.formatDecimal(total, 1, 'COMMA', 2, 'POINT') + ' USD'}">$0.00</strong></div>
                 </div>
                 <div class="flow-summary-body">
-                    <div th:each="b : ${bookings}" class="sum-item">
-                        <img th:if="${b.room.coverImage != null}" th:src="@{${b.room.coverImage}}" alt="">
-                        <div class="flex-grow-1 min-w-0">
-                            <strong class="d-block text-truncate" th:text="${b.hotel.name}">Hotel</strong>
-                            <small class="text-muted d-block" th:text="${b.room.roomType + ' · Room ' + b.room.roomNumber}">Room</small>
-                            <small class="text-muted d-block">
-                                <span th:text="${#temporals.format(b.checkInDate, 'dd MMM')}"></span> &ndash;
-                                <span th:text="${#temporals.format(b.checkOutDate, 'dd MMM yyyy')}"></span> &middot;
-                                <span th:text="${b.guestSummary}"></span>
-                            </small>
-                            <small th:if="${b.appliedDiscount}" class="d-block text-success" th:text="${b.appliedDiscount}"></small>
-                            <small th:if="${b.amountPaid > 0}" class="d-block text-muted" th:text="${'Already paid $' + #numbers.formatDecimal(b.amountPaid, 1, 2)}"></small>
-                        </div>
-                        <strong th:text="${'$' + #numbers.formatDecimal(b.amountToPay, 1, 'COMMA', 2, 'POINT')}">$0</strong>
+                    <div class="sum-line" th:each="b : ${bookings}">
+                        <span class="text-truncate me-2" th:text="${b.room.roomType + ' · ' + b.nights + (b.nights == 1 ? ' night' : ' nights')}">Room</span>
+                        <span th:text="${'$' + #numbers.formatDecimal(b.amountToPay, 1, 'COMMA', 2, 'POINT')}">$0</span>
                     </div>
-                    <div class="sum-total"><span>Total to pay</span><strong th:text="${'$' + #numbers.formatDecimal(total, 1, 'COMMA', 2, 'POINT')}">$0.00</strong></div>
-                    <small class="text-muted d-block mt-1">Charged in USD. Your booking is confirmed the moment payment succeeds.</small>
-                    <a th:href="@{/bookings}" class="btn btn-link w-100 text-muted small mt-2">Pay later from My Bookings</a>
+                    <div class="sum-total"><span>Total</span><strong th:text="${'$' + #numbers.formatDecimal(total, 1, 'COMMA', 2, 'POINT')}">$0.00</strong></div>
+
+                    <div th:if="${attemptsLeft != null and attemptsLeft > 0 and attemptsLeft < 3}" class="pay-warning mt-3">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                        <span>Several payments failed recently. <strong th:text="${attemptsLeft + (attemptsLeft == 1 ? ' attempt' : ' attempts') + ' left'}">2 attempts left</strong> before checkout pauses for 15 minutes.</span>
+                    </div>
+
+                    <form th:action="@{/payments/checkout/start}" method="post" id="startForm">
+                        <input type="hidden" name="bookingIds" th:each="b : ${bookings}" th:value="${b.id}">
+                        <button type="submit" class="btn btn-luxe-gold w-100 rounded-pill py-3 mt-3 flow-submit pay-btn" id="startBtn">
+                            <i class="bi bi-lock-fill me-1"></i> Continue to secure payment
+                        </button>
+                    </form>
+                    <div class="aurapay-note">
+                        <span class="aurapay-logo"><i class="bi bi-shield-lock-fill"></i></span>
+                        <small>Payments are handled by <strong>AuraPay</strong>, a demo gateway - no real money moves.</small>
+                    </div>
+                    <a th:href="@{/bookings}" class="btn btn-link w-100 text-muted small mt-1">Pay later from My Bookings</a>
                 </div>
             </aside>
-        </div>
-    </div>
-
-    <!-- Processing overlay -->
-    <div class="pay-processing" id="payProcessing" hidden>
-        <div class="pay-processing-box">
-            <div class="pay-spinner"><i class="bi bi-lock-fill"></i></div>
-            <strong>Processing your payment</strong>
-            <small>Talking to your bank - please don't close this page.</small>
         </div>
     </div>
 </main>
 
 <div th:replace="~{fragments/footer :: footer}"></div>
-
 <script th:inline="none">
-    (function () {
-        function $(id) { return document.getElementById(id); }
-        var form = $('payForm'), name = $('cardHolder'), num = $('cardNumber'), exp = $('expiry'), cvv = $('cvv');
-        var card = $('card3d');
-
-        // ---------- rules (mirror CardDetails.problem on the server) ----------
-        function brandOf(d) {
-            if (/^4/.test(d)) return 'VISA';
-            if (/^(5[1-5]|2(22[1-9]|2[3-9]\d|[3-6]\d\d|7[01]\d|720))/.test(d)) return 'MASTERCARD';
-            if (/^3[47]/.test(d)) return 'AMEX';
-            if (/^(6|35|62|30|36|38)/.test(d)) return 'OTHER';
-            return '';
-        }
-        function luhn(d) {
-            var sum = 0, dbl = false;
-            for (var i = d.length - 1; i >= 0; i--) {
-                var n = +d[i];
-                if (dbl) { n *= 2; if (n > 9) n -= 9; }
-                sum += n; dbl = !dbl;
-            }
-            return sum % 10 === 0;
-        }
-        function lengthsFor(b) { return b === 'AMEX' ? [15] : b === 'MASTERCARD' ? [16] : [13, 16, 19]; }
-        function digits() { return num.value.replace(/\D/g, ''); }
-
-        var checks = {
-            cardHolder: function () {
-                var v = name.value.trim();
-                if (!v) return 'Enter the name exactly as it appears on the card.';
-                if (/\d/.test(v)) return 'The name on the card cannot contain numbers.';
-                if (!/^[\p{L} .'-]{2,60}$/u.test(v) || (v.match(/\p{L}/gu) || []).length < 2) return 'Use letters only, as printed on the card.';
-                if (/\s{2,}/.test(v)) return 'Remove the extra spaces.';
-                return '';
-            },
-            cardNumber: function () {
-                var d = digits(), b = brandOf(d);
-                if (!d) return 'Enter your card number.';
-                if (b === 'OTHER' || (!b && d.length >= 2)) return 'We accept Visa, Mastercard and American Express.';
-                if (/^(\d)\1+$/.test(d)) return 'That card number is not valid - please check it.';
-                if (lengthsFor(b).indexOf(d.length) < 0) {
-                    return b === 'AMEX' ? 'American Express card numbers have 15 digits.'
-                        : b === 'MASTERCARD' ? 'Mastercard numbers have 16 digits.' : 'Visa card numbers have 16 digits.';
-                }
-                if (!luhn(d)) return 'That card number is not valid - please check it.';
-                return '';
-            },
-            expiry: function () {
-                var m = /^(\d{2})\/(\d{2})$/.exec(exp.value);
-                if (!exp.value) return 'Enter the expiry date as MM/YY.';
-                if (!m) return 'Enter the expiry date as MM/YY.';
-                var month = +m[1], year = 2000 + +m[2];
-                if (month < 1 || month > 12) return 'The month must be between 01 and 12.';
-                var now = new Date(), cur = now.getFullYear() * 12 + now.getMonth(), e = year * 12 + month - 1;
-                if (e < cur) return 'This card has expired.';
-                if (e > cur + 240) return 'Check the expiry date - it is too far in the future.';
-                return '';
-            },
-            cvv: function () {
-                var need = brandOf(digits()) === 'AMEX' ? 4 : 3;
-                if (!new RegExp('^\\d{' + need + '}$').test(cvv.value)) return 'Enter the ' + need + '-digit security code.';
-                return '';
-            }
-        };
-        var touched = {};
-
-        function show(id, force) {
-            var el = $(id), msg = checks[id](), box = document.querySelector('.pay-msg[data-for="' + id + '"]');
-            var visible = force || touched[id];
-            el.classList.toggle('is-invalid', !!(visible && msg));
-            el.classList.toggle('is-valid', !msg && el.value !== '');
-            box.textContent = visible ? msg : '';
-            return !msg;
-        }
-
-        // ---------- formatting + live preview ----------
-        function formatNumber(d, b) {
-            if (b === 'AMEX') return d.replace(/^(\d{0,4})(\d{0,6})(\d{0,5}).*/, function (_, a, c, e) { return [a, c, e].filter(Boolean).join(' '); });
-            return d.replace(/(\d{4})(?=\d)/g, '$1 ');
-        }
-        function paintBrand(b) {
-            card.setAttribute('data-brand', b || '');
-            $('previewBrand').innerHTML = b === 'VISA' ? '<span class="brand-visa">VISA</span>'
-                : b === 'MASTERCARD' ? '<span class="brand-mc"><i></i><i></i></span>'
-                : b === 'AMEX' ? '<span class="brand-amex">AMEX</span>'
-                : '<i class="bi bi-credit-card-2-front"></i>';
-            $('brandTag').textContent = b && b !== 'OTHER' ? (b === 'MASTERCARD' ? 'Mastercard' : b) : '';
-            document.querySelectorAll('.brand-pill').forEach(function (p) {
-                p.classList.toggle('is-on', p.getAttribute('data-brand') === b);
-            });
-            cvv.maxLength = b === 'AMEX' ? 4 : 3;
-            cvv.placeholder = b === 'AMEX' ? '4 digits' : '3 digits';
-        }
-        num.addEventListener('input', function () {
-            var d = digits().slice(0, 19), b = brandOf(d);
-            num.value = formatNumber(d, b);
-            paintBrand(b);
-            var template = b === 'AMEX' ? '•••• •••••• •••••' : '•••• •••• •••• ••••';
-            var shown = formatNumber(d, b);
-            $('previewNumber').textContent = shown + template.slice(shown.length);
-            // Jump to the expiry once a complete, valid number is typed
-            if (d.length === (b === 'AMEX' ? 15 : 16) && !checks.cardNumber() && document.activeElement === num) exp.focus();
-            show('cardNumber');
-        });
-        num.addEventListener('keydown', function (e) {
-            if (e.key.length === 1 && !/[\d ]/.test(e.key) && !e.ctrlKey && !e.metaKey) e.preventDefault();
-        });
-        exp.addEventListener('input', function (e) {
-            var d = exp.value.replace(/\D/g, '').slice(0, 4);
-            if (d.length === 1 && +d > 1) d = '0' + d;          // "4" -> "04"
-            exp.value = d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : (d.length === 2 && e.inputType !== 'deleteContentBackward' ? d + '/' : d);
-            $('previewExpiry').textContent = exp.value || 'MM/YY';
-            if (exp.value.length === 5 && !checks.expiry()) cvv.focus();
-            show('expiry');
-        });
-        cvv.addEventListener('input', function () {
-            cvv.value = cvv.value.replace(/\D/g, '').slice(0, cvv.maxLength);
-            $('previewCvv').textContent = cvv.value ? cvv.value.replace(/./g, '•') : '•••';
-            show('cvv');
-        });
-        cvv.addEventListener('focus', function () { card.classList.add('is-flipped'); });
-        cvv.addEventListener('blur', function () { card.classList.remove('is-flipped'); touched.cvv = true; show('cvv'); });
-        name.addEventListener('input', function () {
-            name.value = name.value.replace(/\s{2,}/g, ' ').replace(/^\s+/, '');
-            $('previewName').textContent = name.value.trim().toUpperCase() || 'YOUR NAME';
-            show('cardHolder');
-        });
-        [name, num, exp].forEach(function (el) {
-            el.addEventListener('blur', function () { touched[el.id] = true; show(el.id); });
-            el.addEventListener('focus', function () { card.classList.add('is-focus'); });
-        });
-
-        // ---------- demo cards ----------
-        document.querySelectorAll('.demo-card').forEach(function (b) {
-            b.addEventListener('click', function () {
-                num.value = b.getAttribute('data-number');
-                num.dispatchEvent(new Event('input'));
-                if (!exp.value) {
-                    var d = new Date(); var yy = String((d.getFullYear() + 3) % 100).padStart(2, '0');
-                    exp.value = '12/' + yy; exp.dispatchEvent(new Event('input'));
-                }
-                touched.cardNumber = true; show('cardNumber');
-                (name.value ? cvv : name).focus();
-            });
-        });
-
-        // ---------- submit ----------
-        form.addEventListener('submit', function (e) {
-            var ok = true, first = null;
-            ['cardHolder', 'cardNumber', 'expiry', 'cvv'].forEach(function (id) {
-                touched[id] = true;
-                if (!show(id, true)) { ok = false; first = first || $(id); }
-            });
-            if (!ok) {
-                e.preventDefault();
-                var panel = form.closest('.flow-panel');
-                panel.classList.remove('shake'); void panel.offsetWidth; panel.classList.add('shake');
-                first.focus();
-                return;
-            }
-            var btn = $('payBtn');
-            btn.disabled = true;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Processing payment...';
-            $('payProcessing').hidden = false;
-        });
-
-        // Restore state after a server-side error
-        if (name.value) $('previewName').textContent = name.value.toUpperCase();
-        var serverError = document.querySelector('.pay-field input.is-invalid');
-        if (serverError) { touched[serverError.id] = true; serverError.focus(); }
-    })();
+    document.getElementById('startForm').addEventListener('submit', function () {
+        var b = document.getElementById('startBtn');
+        b.disabled = true;
+        b.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Opening AuraPay...';
+    });
 </script>
 </body>
 </html>

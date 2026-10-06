@@ -96,6 +96,13 @@ public class Booking {
     public String getTransactionId() { return transactionId; }
     public void setTransactionId(String transactionId) { this.transactionId = transactionId; }
 
+    /** Number of nights in the stay (0 when the dates are missing). */
+    @Transient
+    public long getNights() {
+        if (checkInDate == null || checkOutDate == null) return 0;
+        return Math.max(0, java.time.temporal.ChronoUnit.DAYS.between(checkInDate, checkOutDate));
+    }
+
     /** Amount the guest still has to pay (0 when settled or when a refund is due instead). */
     public double getAmountToPay() {
         return Math.max(0.0, Math.round((finalAmount - amountPaid) * 100.0) / 100.0);

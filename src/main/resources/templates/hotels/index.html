@@ -111,136 +111,99 @@
         </div>
     </div>
 
-    <!-- HOTELS TABLE CONTAINER -->
-    <div class="luxe-table-container">
-        <div class="table-responsive">
-            <table class="luxe-table">
-                <thead>
-                <tr>
-                    <th style="width: 80px;">ID</th>
-                    <th>Property Name &amp; Overview</th>
-                    <th>Location</th>
-                    <th>Amenities</th>
-                    <th>Status</th>
-                    <th sec:authorize="hasRole('ADMIN')">Bookings</th>
-                    <th class="text-end pe-4" style="min-width: 280px;">Actions</th>
-                </tr>
-                </thead>
-                <tbody>
-                <tr th:each="hotel : ${hotels}">
-                    <td class="fw-bold text-muted" th:text="'#' + ${hotel.id}"></td>
-                    <td>
-                        <div class="d-flex align-items-center gap-3">
-                            <img th:if="${hotel.coverImage != null}" th:src="@{${hotel.coverImage}}" alt="Hotel photo"
-                                 class="rounded-3 border flex-shrink-0" style="width: 72px; height: 54px; object-fit: cover;">
-                            <div th:unless="${hotel.coverImage != null}" class="rounded-3 bg-light d-flex align-items-center justify-content-center text-secondary border flex-shrink-0" style="width: 72px; height: 54px; font-size: 1.3rem;">
-                                <i class="bi bi-building"></i>
-                            </div>
-                            <div>
-                                <h6 class="mb-1 fw-bold"><a th:href="@{/hotels/{id}(id=${hotel.id})}" class="text-dark text-decoration-none" th:text="${hotel.name}">Grand Palace</a></h6>
-                                <small sec:authorize="hasRole('ADMIN')" class="d-block text-muted"><i class="bi bi-person-badge"></i> <span th:text="${hotel.managerUsername != null ? hotel.managerUsername : 'no manager'}">manager</span></small>
-                                <small class="text-muted text-truncate d-inline-block" style="max-width: 260px;" th:text="${hotel.description != null ? hotel.description : 'Luxury accommodation & suites'}"></small>
-                            </div>
-                        </div>
-                    </td>
-                    <td>
-                        <div class="d-flex align-items-center gap-1.5 text-secondary">
-                            <i class="bi bi-geo-alt-fill text-danger"></i>
-                            <span class="fw-medium" th:text="${hotel.location}">Colombo</span>
-                        </div>
-                    </td>
-                    <td>
-                        <div class="d-flex gap-1 flex-wrap" style="max-width: 220px;" th:if="${hotel.amenities != null and !#strings.isEmpty(hotel.amenities)}">
-                            <span class="amenity-chip" th:each="amenity : ${#strings.arraySplit(hotel.amenities, ',')}">
-                                <i class="bi bi-check2 text-success"></i>
-                                <span th:text="${#strings.trim(amenity)}">WiFi</span>
-                            </span>
-                        </div>
-                        <span th:if="${hotel.amenities == null or #strings.isEmpty(hotel.amenities)}" class="text-muted small">Standard Amenities</span>
-                    </td>
-                    <td>
-                        <span class="luxe-pill"
-                              th:classappend="${hotel.status == 'APPROVED' ? 'pill-approved' : (hotel.status == 'PENDING' ? 'pill-pending' : 'pill-cancelled')}"
-                              th:text="${hotel.status}">
-                            APPROVED
-                        </span>
-                        <small th:if="${hotel.statusNote != null and hotel.status != 'APPROVED'}" class="d-block text-muted mt-1" style="max-width: 200px;"
-                               th:text="${hotel.statusNote}"></small>
-                    </td>
+    <!-- HOTELS LIST: one card per property; actions live in a fixed panel so buttons never collide -->
+    <div class="prop-list">
+        <article class="prop-card" th:each="hotel, st : ${hotels}" th:style="${'--i:' + st.index}"
+                 th:classappend="${'status-' + #strings.toLowerCase(hotel.status)}">
 
-                    <td sec:authorize="hasRole('ADMIN')">
-                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1.5 rounded-pill fs-7 fw-bold" th:text="${hotel.bookingCount} + ' Bookings'">
-                            0 Bookings
-                        </span>
-                    </td>
+            <a class="prop-media" th:href="@{/hotels/{id}(id=${hotel.id})}">
+                <img th:if="${hotel.coverImage != null}" th:src="@{${hotel.coverImage}}" th:alt="${hotel.name}" loading="lazy">
+                <span th:unless="${hotel.coverImage != null}" class="prop-noimg"><i class="bi bi-building"></i></span>
+                <span class="prop-id" th:text="'#' + ${hotel.id}">#1</span>
+            </a>
 
-                    <td class="text-end pe-4">
-                        <div class="d-flex gap-1.5 justify-content-end flex-wrap align-items-center">
-                            <!-- View Rooms Button -->
-                            <a th:href="@{/hotels/{id}/rooms(id=${hotel.id})}" class="btn btn-sm btn-outline-primary fw-medium rounded-pill px-2.5">
-                                <i class="bi bi-door-open me-1"></i> Rooms
-                            </a>
+            <div class="prop-body">
+                <div class="prop-title">
+                    <h3><a th:href="@{/hotels/{id}(id=${hotel.id})}" th:text="${hotel.name}">Grand Palace</a></h3>
+                    <span class="luxe-pill"
+                          th:classappend="${hotel.status == 'APPROVED' ? 'pill-approved' : (hotel.status == 'PENDING' ? 'pill-pending' : 'pill-cancelled')}"
+                          th:text="${hotel.status}">APPROVED</span>
+                </div>
+                <div class="prop-meta">
+                    <span><i class="bi bi-geo-alt-fill"></i> <span th:text="${hotel.location}">Colombo</span></span>
+                    <span sec:authorize="hasRole('ADMIN')"><i class="bi bi-person-badge"></i> <span th:text="${hotel.managerUsername != null ? hotel.managerUsername : 'no manager'}">manager</span></span>
+                    <span sec:authorize="hasRole('ADMIN')"><i class="bi bi-calendar-check"></i> <span th:text="${hotel.bookingCount + (hotel.bookingCount == 1 ? ' booking' : ' bookings')}">0 bookings</span></span>
+                </div>
+                <p class="prop-desc" th:text="${hotel.description != null and !#strings.isEmpty(hotel.description) ? hotel.description : 'No description yet.'}">Description</p>
+                <div class="prop-amenities" th:with="list=${hotel.amenityList}">
+                    <span class="amenity-chip" th:each="amenity, s : ${list}" th:if="${s.index < 5}">
+                        <i class="bi bi-check2"></i> <span th:text="${amenity}">WiFi</span>
+                    </span>
+                    <span class="amenity-chip more" th:if="${#lists.size(list) > 5}" th:text="${'+' + (#lists.size(list) - 5) + ' more'}">+2 more</span>
+                    <span th:if="${#lists.isEmpty(list)}" class="text-muted small">Standard amenities</span>
+                </div>
+                <div class="prop-note" th:if="${hotel.statusNote != null and hotel.status != 'APPROVED'}">
+                    <i class="bi bi-info-circle"></i> <span th:text="${hotel.statusNote}">Reason</span>
+                </div>
+            </div>
 
-                            <!-- Direct Add Room Button for Manager Only -->
-                            <a sec:authorize="hasAnyRole('MANAGER', 'ADMIN')" th:if="${hotel.status != 'REMOVED'}" th:href="@{/hotels/{id}/staff(id=${hotel.id})}" class="btn btn-sm btn-outline-dark fw-medium rounded-pill px-2.5">
-                                <i class="bi bi-people me-1"></i> Staff
-                            </a>
-                            <a sec:authorize="hasRole('MANAGER')" th:if="${hotel.status != 'REMOVED'}" th:href="@{/hotels/{id}/rooms/new(id=${hotel.id})}" class="btn btn-sm btn-outline-success fw-medium rounded-pill px-2.5">
-                                <i class="bi bi-plus-lg me-1"></i> Add Room
-                            </a>
+            <div class="prop-actions">
+                <div class="prop-action-grid">
+                    <a th:href="@{/hotels/{id}/rooms(id=${hotel.id})}" class="prop-btn">
+                        <i class="bi bi-door-open"></i> Rooms
+                    </a>
+                    <a sec:authorize="hasAnyRole('MANAGER', 'ADMIN')" th:if="${hotel.status != 'REMOVED'}" th:href="@{/hotels/{id}/staff(id=${hotel.id})}" class="prop-btn">
+                        <i class="bi bi-people"></i> Staff
+                    </a>
+                    <a sec:authorize="hasRole('MANAGER')" th:if="${hotel.status != 'REMOVED'}" th:href="@{/hotels/{id}/rooms/new(id=${hotel.id})}" class="prop-btn">
+                        <i class="bi bi-plus-lg"></i> Add room
+                    </a>
+                    <a th:href="@{/hotels/{id}(id=${hotel.id})}" class="prop-btn">
+                        <i class="bi bi-eye"></i> View
+                    </a>
+                    <a sec:authorize="!isAuthenticated()" th:href="@{/login}" class="prop-btn prop-btn-gold">
+                        <i class="bi bi-box-arrow-in-right"></i> Log in to reserve
+                    </a>
+                    <a sec:authorize="hasAnyRole('USER', 'AGENT')" th:if="${hotel.status == 'APPROVED'}" th:href="@{/bookings/new/{id}(id=${hotel.id})}" class="prop-btn prop-btn-gold">
+                        <i class="bi bi-calendar-check"></i> Reserve
+                    </a>
+                </div>
 
-                            <!-- Visitors must log in before reserving -->
-                            <a sec:authorize="!isAuthenticated()" th:href="@{/login}" class="btn btn-sm btn-outline-dark rounded-pill px-3">
-                                <i class="bi bi-box-arrow-in-right me-1"></i> Log in to Reserve
-                            </a>
+                <div class="prop-tools" sec:authorize="hasAnyRole('MANAGER', 'ADMIN')" th:if="${hotel.status != 'REMOVED'}">
+                    <a th:href="@{/hotels/{id}/edit(id=${hotel.id})}" class="prop-icon" title="Edit hotel" aria-label="Edit hotel">
+                        <i class="bi bi-pencil"></i> <span>Edit</span>
+                    </a>
+                    <button type="button" class="prop-icon danger js-reason" title="Remove hotel" aria-label="Remove hotel"
+                            th:attr="data-action=@{/hotels/{id}/delete(id=${hotel.id})},data-title='Remove ' + ${hotel.name},data-label='Reason (shown to affected guests)',data-button='Remove hotel',data-warning='Open bookings will be cancelled and paid ones moved to refund. Booking history is kept.'">
+                        <i class="bi bi-trash3"></i> <span>Remove</span>
+                    </button>
+                </div>
+            </div>
 
-                            <!-- Book Room Button for Users -->
-                            <a sec:authorize="hasAnyRole('USER', 'AGENT')" th:if="${hotel.status == 'APPROVED'}" th:href="@{/bookings/new/{id}(id=${hotel.id})}" class="btn btn-sm btn-luxe-gold rounded-pill px-3">
-                                <i class="bi bi-calendar-check me-1"></i> Reserve
-                            </a>
+            <!-- Admin moderation: its own strip, so it never crowds the other buttons -->
+            <div class="prop-review" sec:authorize="hasRole('ADMIN')" th:if="${hotel.status == 'PENDING' or hotel.status == 'REJECTED'}">
+                <span class="prop-review-text">
+                    <i class="bi bi-hourglass-split"></i>
+                    <span th:text="${hotel.status == 'PENDING' ? 'Waiting for your approval before it goes live' : 'Rejected - you can still approve it'}">Waiting</span>
+                </span>
+                <div class="prop-review-actions">
+                    <form th:action="@{/hotels/{id}/approve(id=${hotel.id})}" method="post" class="m-0">
+                        <button type="submit" class="btn btn-sm btn-success rounded-pill px-3"><i class="bi bi-check2-circle me-1"></i> Approve</button>
+                    </form>
+                    <button th:if="${hotel.status == 'PENDING'}" type="button"
+                            class="btn btn-sm btn-outline-danger rounded-pill px-3 js-reason"
+                            th:attr="data-action=@{/hotels/{id}/reject(id=${hotel.id})},data-title='Reject ' + ${hotel.name},data-label='Reason for rejection (sent to the manager)',data-button='Reject registration'">
+                        <i class="bi bi-x-circle me-1"></i> Reject
+                    </button>
+                </div>
+            </div>
+        </article>
 
-                            <!-- Edit Button -->
-                            <a sec:authorize="hasAnyRole('MANAGER', 'ADMIN')" th:if="${hotel.status != 'REMOVED'}" th:href="@{/hotels/{id}/edit(id=${hotel.id})}" class="btn btn-sm btn-light border text-dark fw-medium rounded-pill px-2.5" title="Edit Hotel">
-                                <i class="bi bi-pencil"></i>
-                            </a>
-
-                            <!-- Approve Button for Admin -->
-                            <form sec:authorize="hasRole('ADMIN')" th:if="${hotel.status == 'PENDING' or hotel.status == 'REJECTED'}" th:action="@{/hotels/{id}/approve(id=${hotel.id})}" method="post" class="d-inline m-0">
-                                <button type="submit" class="btn btn-sm btn-success rounded-pill px-2.5" title="Approve Hotel">
-                                    <i class="bi bi-check2-circle me-1"></i> Approve
-                                </button>
-                            </form>
-
-                            <!-- Reject (admin, pending only) -->
-                            <button sec:authorize="hasRole('ADMIN')" th:if="${hotel.status == 'PENDING'}" type="button"
-                                    class="btn btn-sm btn-outline-warning rounded-pill px-2.5 js-reason"
-                                    th:attr="data-action=@{/hotels/{id}/reject(id=${hotel.id})},data-title='Reject ' + ${hotel.name},data-label='Reason for rejection (sent to the manager)',data-button='Reject registration'">
-                                <i class="bi bi-x-circle me-1"></i> Reject
-                            </button>
-
-                            <!-- Remove (keeps booking history; open bookings are cancelled & refunded) -->
-                            <button sec:authorize="hasAnyRole('MANAGER', 'ADMIN')" th:if="${hotel.status != 'REMOVED'}" type="button"
-                                    class="btn btn-sm btn-outline-danger rounded-pill px-2 js-reason" title="Remove hotel"
-                                    th:attr="data-action=@{/hotels/{id}/delete(id=${hotel.id})},data-title='Remove ' + ${hotel.name},data-label='Reason (shown to affected guests)',data-button='Remove hotel',data-warning='Open bookings will be cancelled and paid ones moved to refund. Booking history is kept.'">
-                                <i class="bi bi-trash3"></i>
-                            </button>
-                        </div>
-                    </td>
-                </tr>
-                <tr th:if="${#lists.isEmpty(hotels)}">
-                    <td th:colspan="${#authorization.expression('hasRole(''ADMIN'')') ? 7 : 6}" class="text-center py-5">
-                        <div class="py-4">
-                            <i class="bi bi-building-slash text-muted" style="font-size: 3rem;"></i>
-                            <h5 class="fw-bold mt-3 text-secondary">No hotels found</h5>
-                            <p class="text-muted small mb-3">There are currently no registered hotels matching your filter criteria.</p>
-                            <a sec:authorize="hasAnyRole('MANAGER', 'ADMIN')" href="/hotels/new" class="btn btn-luxe-gold btn-sm">
-                                Register the First Hotel
-                            </a>
-                        </div>
-                    </td>
-                </tr>
-                </tbody>
-            </table>
+        <div th:if="${#lists.isEmpty(hotels)}" class="prop-empty">
+            <i class="bi bi-building-slash"></i>
+            <h5 class="fw-bold mt-3">No hotels found</h5>
+            <p class="text-muted small mb-3">There are no registered hotels matching your filter.</p>
+            <a sec:authorize="hasAnyRole('MANAGER', 'ADMIN')" th:href="@{/hotels/new}" class="btn btn-luxe-gold btn-sm">Register a hotel</a>
         </div>
     </div>
 

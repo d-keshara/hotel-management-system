@@ -111,16 +111,21 @@ public class BookingController {
         String me = authentication.getName();
         Set<Long> editable = new java.util.HashSet<>(), reviewable = new java.util.HashSet<>(), reviewed = new java.util.HashSet<>();
         Set<Long> payable = new java.util.HashSet<>();
+        java.util.Map<Long, LocalDate> reviewBy = new java.util.HashMap<>();
         for (Booking b : shown) {
             if (!me.equals(b.getUsername())) continue;
             if (bookingService.isEditable(b)) editable.add(b.getId());
             if (paymentService.isPayable(b, me)) payable.add(b.getId());
-            if (reviewService.canReview(b, me)) reviewable.add(b.getId());
+            if (reviewService.canReview(b, me)) {
+                reviewable.add(b.getId());
+                reviewBy.put(b.getId(), ReviewService.reviewDeadline(b));
+            }
             else if (reviewService.isStayCompleted(b) && reviewService.hasReview(b)) reviewed.add(b.getId());
         }
         model.addAttribute("editableIds", editable);
         model.addAttribute("reviewableIds", reviewable);
         model.addAttribute("reviewedIds", reviewed);
+        model.addAttribute("reviewBy", reviewBy);
         model.addAttribute("payableIds", payable);
 
         // Proposal: "Tourists can view suggested activities and local experiences alongside their hotel bookings"

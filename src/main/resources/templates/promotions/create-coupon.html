@@ -83,6 +83,13 @@
                                     <input type="number" th:field="*{durationMinutes}" class="form-control luxe-form-control" placeholder="e.g. 10" min="1" />
                                     <small class="text-muted">How long code stays active per cycle.</small>
                                 </div>
+                                <div class="col-12">
+                                    <label class="luxe-form-label" for="couponEnds">
+                                        Coupon ends <span class="text-muted fw-normal">(optional)</span>
+                                    </label>
+                                    <input type="datetime-local" id="couponEnds" th:field="*{validUntil}" class="form-control luxe-form-control" />
+                                    <small class="text-muted">After this moment the code stops working and disappears from every page. Leave empty for no end date.</small>
+                                </div>
                             </div>
                         </div>
 

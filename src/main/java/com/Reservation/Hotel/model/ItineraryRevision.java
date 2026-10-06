@@ -33,6 +33,10 @@ public class ItineraryRevision {
     @Column(length = 500)
     private String changeNote;
 
+    // The traveller's change request this version answers (null for the first version)
+    @Column(length = 500)
+    private String requestedChanges;
+
     // Attractions the agent recommends in this version (PBI-22)
     @ManyToMany
     @JoinTable(name = "itinerary_revision_attractions",
@@ -61,6 +65,9 @@ public class ItineraryRevision {
 
     public String getChangeNote() { return changeNote; }
     public void setChangeNote(String changeNote) { this.changeNote = changeNote; }
+
+    public String getRequestedChanges() { return requestedChanges; }
+    public void setRequestedChanges(String requestedChanges) { this.requestedChanges = requestedChanges; }
 
     public List<Attraction> getAttractions() { return attractions; }
     public void setAttractions(List<Attraction> attractions) { this.attractions = attractions; }

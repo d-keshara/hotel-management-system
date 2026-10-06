@@ -82,6 +82,32 @@ class CheckoutValidationTest {
     }
 
     @Test
+    void hostedPaymentSessionsExpireAndStayWithTheirOwner() {
+        var hotel = new com.Reservation.Hotel.model.Hotel("Expiry Inn", "Galle", "APPROVED", "t", "Free WiFi");
+        var room = new com.Reservation.Hotel.model.Room("E1", "Deluxe", 100.0, true, hotel);
+        var b = new com.Reservation.Hotel.model.Booking();
+        b.setId(1L);
+        b.setHotel(hotel);
+        b.setRoom(room);
+        b.setCheckInDate(java.time.LocalDate.of(2026, 11, 1));
+        b.setCheckOutDate(java.time.LocalDate.of(2026, 11, 3));
+        b.setFinalAmount(200.0);
+        var service = new com.Reservation.Hotel.payment.HostedCheckoutService(null, new PaymentAttemptLimiter());
+        Instant t = Instant.parse("2026-10-06T10:00:00Z");
+
+        var s = service.create(java.util.List.of(b), "jane", t);
+        assertEquals(200.0, s.getAmount());
+        assertNull(service.find(s.getId(), "someone-else", t), "another user cannot open it");
+        assertEquals(com.Reservation.Hotel.payment.HostedPaymentSession.Status.OPEN, service.find(s.getId(), "JANE", t.plusSeconds(60)).getStatus());
+
+        var later = service.find(s.getId(), "jane", t.plus(com.Reservation.Hotel.payment.HostedCheckoutService.SESSION_TTL));
+        assertEquals(com.Reservation.Hotel.payment.HostedPaymentSession.Status.EXPIRED, later.getStatus());
+        assertTrue(later.getMessage().contains("not been charged"));
+        assertNotNull(service.submitCard(later, new CardDetails("Jane Doe", "4242424242424242", "12/30", "123"), t.plusSeconds(1000)),
+                "an expired session refuses card details");
+    }
+
+    @Test
     void extraGatewayTestCards() {
         SimulatedPaymentGateway gw = new SimulatedPaymentGateway();
         CardDetails wrongCvv = new CardDetails("A B", "4000000000000127", "12/30", "123");

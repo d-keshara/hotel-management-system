@@ -9,36 +9,42 @@
 
 <main class="app-content container my-4 my-md-5">
 
-    <!-- HERO: hotel photo, title and the 4-step progress tracker -->
-    <section class="flow-hero mb-4" th:with="cover=${hotel.coverImage}"
-             th:style="${cover != null} ? ${'--flow-hero-img: url(&quot;' + cover + '&quot;)'} : ''">
-        <div class="flow-hero-inner">
+    <!-- HERO: hotel story on the left, photos at their natural size on the right (never stretched) -->
+    <section class="stay-hero" th:with="imgs=${hotel.imagePaths}">
+        <div class="stay-hero-text">
             <nav aria-label="breadcrumb">
-                <ol class="breadcrumb flow-crumbs mb-2 small">
+                <ol class="breadcrumb flow-crumbs mb-3 small">
                     <li class="breadcrumb-item"><a th:href="@{/hotels}">Hotels</a></li>
                     <li class="breadcrumb-item"><a th:href="@{/hotels/{id}(id=${hotel.id})}" th:text="${hotel.name}">Hotel</a></li>
                     <li class="breadcrumb-item active" aria-current="page">Reservation</li>
                 </ol>
             </nav>
-            <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
-                <div class="flow-rise">
-                    <span class="flow-kicker"><i class="bi bi-stars"></i> Reserve your stay</span>
-                    <h1 class="flow-title" th:text="${hotel.name}">Hotel</h1>
-                    <div class="flow-sub"><i class="bi bi-geo-alt-fill"></i> <span th:text="${hotel.location}">Location</span>, Sri Lanka</div>
-                </div>
-                <a th:href="@{/hotels/{id}(id=${hotel.id})}" class="btn btn-outline-light btn-sm rounded-pill px-3 flow-rise" style="--d: .15s">
-                    <i class="bi bi-arrow-left me-1"></i> Back to hotel
-                </a>
+            <span class="flow-kicker flow-rise"><i class="bi bi-stars"></i> Reserve your stay</span>
+            <h1 class="flow-title flow-rise" style="--d: .08s" th:text="${hotel.name}">Hotel</h1>
+            <div class="flow-sub flow-rise" style="--d: .14s"><i class="bi bi-geo-alt-fill"></i> <span th:text="${hotel.location}">Location</span>, Sri Lanka</div>
+            <div class="stay-amenities flow-rise" style="--d: .2s" th:if="${!#lists.isEmpty(hotel.amenityList)}">
+                <span th:each="a, st : ${hotel.amenityList}" th:if="${st.index < 5}"><i class="bi bi-check2"></i> <span th:text="${a}">WiFi</span></span>
+                <span th:if="${#lists.size(hotel.amenityList) > 5}" class="more" th:text="${'+' + (#lists.size(hotel.amenityList) - 5) + ' more'}">+2 more</span>
             </div>
-
-            <ol class="flow-steps mt-4" id="flowSteps" aria-label="Reservation progress">
-                <li class="is-active" data-step="1"><span class="dot"><i class="bi bi-calendar-check"></i></span><span class="lbl">Your stay</span></li>
-                <li data-step="2"><span class="dot"><i class="bi bi-door-open"></i></span><span class="lbl">Rooms</span></li>
-                <li data-step="3"><span class="dot"><i class="bi bi-ticket-perforated"></i></span><span class="lbl">Offers</span></li>
-                <li data-step="4"><span class="dot"><i class="bi bi-shield-lock"></i></span><span class="lbl">Payment</span></li>
-            </ol>
+            <a th:href="@{/hotels/{id}(id=${hotel.id})}" class="stay-back flow-rise" style="--d: .26s"><i class="bi bi-arrow-left"></i> Back to hotel</a>
+        </div>
+        <div class="stay-hero-media" th:if="${imgs != null and !#lists.isEmpty(imgs)}">
+            <figure class="stay-photo main"><img th:src="@{${imgs[0]}}" th:alt="${hotel.name}"></figure>
+            <figure class="stay-photo side s1" th:if="${#lists.size(imgs) > 1}"><img th:src="@{${imgs[1]}}" alt=""></figure>
+            <figure class="stay-photo side s2" th:if="${#lists.size(imgs) > 2}"><img th:src="@{${imgs[2]}}" alt=""></figure>
+            <span class="stay-photo-count" th:if="${#lists.size(imgs) > 3}"><i class="bi bi-images"></i> <span th:text="${#lists.size(imgs) + ' photos'}">5 photos</span></span>
         </div>
     </section>
+
+    <!-- Progress tracker -->
+    <div class="steps-bar">
+        <ol class="flow-steps light" id="flowSteps" aria-label="Reservation progress">
+            <li class="is-active" data-step="1"><span class="dot"><i class="bi bi-calendar-check"></i></span><span class="lbl">Your stay</span></li>
+            <li data-step="2"><span class="dot"><i class="bi bi-door-open"></i></span><span class="lbl">Rooms</span></li>
+            <li data-step="3"><span class="dot"><i class="bi bi-ticket-perforated"></i></span><span class="lbl">Offers</span></li>
+            <li data-step="4"><span class="dot"><i class="bi bi-shield-lock"></i></span><span class="lbl">Payment</span></li>
+        </ol>
+    </div>
 
     <div th:replace="~{fragments/alerts :: alerts}"></div>
 
@@ -63,20 +69,44 @@
                         <div><h2>Your stay</h2><p>Choose your nights and who's travelling</p></div>
                     </header>
 
-                    <div class="date-range" id="dateRange">
-                        <label class="date-cell" for="checkInDate">
-                            <span class="date-cap"><i class="bi bi-box-arrow-in-right"></i> Check-in</span>
-                            <input id="checkInDate" type="date" name="checkInDate" th:value="${checkIn}" th:min="${today}" required />
-                        </label>
-                        <div class="date-nights" aria-live="polite">
-                            <span class="moon"><i class="bi bi-moon-stars-fill"></i></span>
-                            <strong id="nightsBadge">1</strong>
-                            <small id="nightsWord">night</small>
+                    <!-- Range calendar: replaces the two native date inputs (which allowed impossible stays) -->
+                    <div class="range-picker" id="rangePicker">
+                        <input type="hidden" id="checkInDate" name="checkInDate" th:value="${checkIn}" th:attr="data-min=${today}" />
+                        <input type="hidden" id="checkOutDate" name="checkOutDate" th:value="${checkOut}" />
+                        <div class="date-range" id="dateRange">
+                            <button type="button" class="date-cell" data-edit="in" aria-haspopup="dialog">
+                                <span class="date-cap"><i class="bi bi-box-arrow-in-right"></i> Check-in</span>
+                                <strong id="inLabel">Add date</strong>
+                                <small id="inSub">&nbsp;</small>
+                            </button>
+                            <div class="date-nights" aria-live="polite">
+                                <span class="moon"><i class="bi bi-moon-stars-fill"></i></span>
+                                <strong id="nightsBadge">1</strong>
+                                <small id="nightsWord">night</small>
+                            </div>
+                            <button type="button" class="date-cell" data-edit="out" aria-haspopup="dialog">
+                                <span class="date-cap"><i class="bi bi-box-arrow-right"></i> Check-out</span>
+                                <strong id="outLabel">Add date</strong>
+                                <small id="outSub">&nbsp;</small>
+                            </button>
                         </div>
-                        <label class="date-cell" for="checkOutDate">
-                            <span class="date-cap"><i class="bi bi-box-arrow-right"></i> Check-out</span>
-                            <input id="checkOutDate" type="date" name="checkOutDate" th:value="${checkOut}" th:min="${today}" required />
-                        </label>
+
+                        <div class="rp-pop" id="rpPop" role="dialog" aria-label="Choose your dates" hidden>
+                            <div class="rp-head">
+                                <button type="button" class="rp-nav" id="rpPrev" aria-label="Previous month"><i class="bi bi-chevron-left"></i></button>
+                                <span class="rp-hint" id="rpHint">Select your check-in date</span>
+                                <button type="button" class="rp-nav" id="rpNext" aria-label="Next month"><i class="bi bi-chevron-right"></i></button>
+                            </div>
+                            <div class="rp-months" id="rpMonths"></div>
+                            <div class="rp-foot">
+                                <div class="rp-quick">
+                                    <button type="button" data-quick="tonight">Tonight</button>
+                                    <button type="button" data-quick="weekend">This weekend</button>
+                                    <button type="button" data-quick="week">One week</button>
+                                </div>
+                                <button type="button" class="btn btn-dark btn-sm rounded-pill px-3" id="rpDone">Done</button>
+                            </div>
+                        </div>
                     </div>
                     <div class="flow-field-error" id="dateError" role="alert"></div>
 
@@ -299,12 +329,25 @@
             totalFrame = requestAnimationFrame(step);
         }
 
-        // ---------- dates ----------
+        // ---------- dates: range calendar ----------
+        var TODAY = parse(checkIn.getAttribute('data-min'));
+        var LAST_CHECKIN = new Date(TODAY.getFullYear() + 1, TODAY.getMonth(), TODAY.getDate());
+        var pop = $('rpPop'), monthsEl = $('rpMonths'), hintEl = $('rpHint');
+        var picking = 'in', hoverDay = null;
+        var view = new Date(TODAY.getFullYear(), TODAY.getMonth(), 1);
+        var WEEK = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+
+        function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+        function same(a, b) { return !!(a && b && a.getTime() === b.getTime()); }
+        function getIn() { return checkIn.value ? parse(checkIn.value) : null; }
+        function getOut() { return checkOut.value ? parse(checkOut.value) : null; }
+        function longDate(d) { return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
+        function weekday(d) { return d.toLocaleDateString('en-GB', { weekday: 'long' }); }
+
         function validateDates() {
-            var msg = '', today = parse(checkIn.min);
-            var a = parse(checkIn.value), b = parse(checkOut.value);
+            var msg = '', a = getIn(), b = getOut();
             if (!a || !b) msg = 'Choose both check-in and check-out dates.';
-            else if (today && a < today) msg = 'Check-in cannot be in the past.';
+            else if (a < TODAY) msg = 'Check-in cannot be in the past.';
             else if (b <= a) msg = 'Check-out must be at least one night after check-in.';
             else if (nightsBetween() > MAX_NIGHTS) msg = 'A single booking can be for at most ' + MAX_NIGHTS + ' nights.';
             $('dateError').textContent = msg;
@@ -312,18 +355,141 @@
             datesValid = !msg;
             return datesValid;
         }
-        checkIn.addEventListener('change', function () {
-            // Keep check-out after check-in: move it to the next day when needed
-            var a = parse(checkIn.value);
-            if (a) {
-                var next = new Date(a.getTime() + DAY);
-                checkOut.min = iso(next);
-                var b = parse(checkOut.value);
-                if (!b || b <= a) checkOut.value = iso(next);
-            }
+
+        function paintFields() {
+            var a = getIn(), b = getOut();
+            $('inLabel').textContent = a ? longDate(a) : 'Add date';
+            $('inSub').textContent = a ? weekday(a) : 'Select a date';
+            $('outLabel').textContent = b ? longDate(b) : 'Add date';
+            $('outSub').textContent = b ? weekday(b) : 'Select a date';
+            if (!b) { $('nightsBadge').textContent = '–'; $('nightsWord').textContent = 'nights'; }
+            document.querySelectorAll('.date-cell').forEach(function (c) {
+                c.classList.toggle('is-editing', !pop.hidden && c.getAttribute('data-edit') === picking);
+            });
+        }
+
+        function setRange(a, b) {
+            checkIn.value = a ? iso(a) : '';
+            checkOut.value = b ? iso(b) : '';
+            paintFields();
             onDatesChanged();
+        }
+
+        function renderMonth(first) {
+            var wrap = document.createElement('div');
+            wrap.className = 'rp-month';
+            var title = document.createElement('div');
+            title.className = 'rp-title';
+            title.textContent = first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+            wrap.appendChild(title);
+            var grid = document.createElement('div');
+            grid.className = 'rp-grid';
+            WEEK.forEach(function (w) { var h = document.createElement('span'); h.className = 'rp-dow'; h.textContent = w; grid.appendChild(h); });
+            var offset = (first.getDay() + 6) % 7;                    // Monday first
+            for (var i = 0; i < offset; i++) grid.appendChild(document.createElement('span'));
+            var a = getIn(), b = getOut();
+            var end = picking === 'out' && a && !b && hoverDay && hoverDay > a ? hoverDay : b;
+            var days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+            for (var d = 1; d <= days; d++) {
+                var day = new Date(first.getFullYear(), first.getMonth(), d);
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'rp-day';
+                btn.textContent = d;
+                btn.setAttribute('data-date', iso(day));
+                btn.setAttribute('aria-label', longDate(day));
+                var disabled = day < TODAY || day > addDays(LAST_CHECKIN, MAX_NIGHTS)
+                    || (picking === 'in' && day > LAST_CHECKIN)
+                    || (picking === 'out' && a && day > addDays(a, MAX_NIGHTS));
+                if (disabled) btn.disabled = true;
+                if (same(day, TODAY)) btn.classList.add('is-today');
+                if (same(day, a)) btn.classList.add('is-start');
+                if (same(day, end)) btn.classList.add('is-end');
+                if (a && end && day > a && day < end) btn.classList.add('in-range');
+                grid.appendChild(btn);
+            }
+            wrap.appendChild(grid);
+            return wrap;
+        }
+
+        function render() {
+            monthsEl.innerHTML = '';
+            var count = window.innerWidth < 768 ? 1 : 2;
+            for (var m = 0; m < count; m++) monthsEl.appendChild(renderMonth(new Date(view.getFullYear(), view.getMonth() + m, 1)));
+            $('rpPrev').disabled = view <= new Date(TODAY.getFullYear(), TODAY.getMonth(), 1);
+            $('rpNext').disabled = new Date(view.getFullYear(), view.getMonth() + count, 1) > addDays(LAST_CHECKIN, MAX_NIGHTS);
+            hintEl.textContent = picking === 'in' ? 'Select your check-in date'
+                : 'Now select your check-out date (up to ' + MAX_NIGHTS + ' nights)';
+            paintFields();
+        }
+
+        function openPicker(which) {
+            picking = which === 'out' && getIn() ? 'out' : 'in';
+            var focus = (picking === 'out' ? getOut() : getIn()) || getIn() || TODAY;
+            view = new Date(focus.getFullYear(), focus.getMonth(), 1);
+            pop.hidden = false;
+            render();
+        }
+        function closePicker() {
+            if (pop.hidden) return;
+            pop.hidden = true;
+            hoverDay = null;
+            // Never leave a half-chosen stay: default to one night
+            var a = getIn();
+            if (a && !getOut()) setRange(a, addDays(a, 1));
+            paintFields();
+        }
+
+        monthsEl.addEventListener('click', function (e) {
+            var btn = e.target.closest('.rp-day');
+            if (!btn || btn.disabled) return;
+            e.stopPropagation();
+            var day = parse(btn.getAttribute('data-date')), a = getIn();
+            if (picking === 'in' || !a || day <= a) {
+                // New check-in: keep the old check-out only if it still makes a valid stay
+                var b = getOut();
+                var keep = picking === 'in' && b && b > day && Math.round((b - day) / DAY) <= MAX_NIGHTS;
+                checkIn.value = iso(day);
+                checkOut.value = keep ? iso(b) : '';
+                picking = 'out';
+                hoverDay = null;
+                render();
+                if (keep) onDatesChanged();
+                return;
+            }
+            setRange(a, day);
+            render();
+            setTimeout(closePicker, 180);
         });
-        checkOut.addEventListener('change', onDatesChanged);
+        monthsEl.addEventListener('mouseover', function (e) {
+            var btn = e.target.closest('.rp-day');
+            if (picking !== 'out' || !btn || btn.disabled || getOut()) return;
+            var d = parse(btn.getAttribute('data-date'));
+            if (!same(d, hoverDay)) { hoverDay = d; render(); }
+        });
+        $('rpPrev').addEventListener('click', function (e) { e.stopPropagation(); view = new Date(view.getFullYear(), view.getMonth() - 1, 1); render(); });
+        $('rpNext').addEventListener('click', function (e) { e.stopPropagation(); view = new Date(view.getFullYear(), view.getMonth() + 1, 1); render(); });
+        $('rpDone').addEventListener('click', closePicker);
+        document.querySelectorAll('.date-cell').forEach(function (c) {
+            c.addEventListener('click', function (e) { e.stopPropagation(); openPicker(c.getAttribute('data-edit')); });
+        });
+        document.querySelectorAll('[data-quick]').forEach(function (q) {
+            q.addEventListener('click', function (e) {
+                e.stopPropagation();
+                var kind = q.getAttribute('data-quick'), a, b;
+                if (kind === 'tonight') { a = TODAY; b = addDays(TODAY, 1); }
+                else if (kind === 'weekend') { a = addDays(TODAY, (5 - TODAY.getDay() + 7) % 7); b = addDays(a, 2); }   // next Friday -> Sunday
+                else { a = getIn() || TODAY; b = addDays(a, 7); }
+                view = new Date(a.getFullYear(), a.getMonth(), 1);
+                picking = 'in';
+                setRange(a, b);
+                render();
+                setTimeout(closePicker, 220);
+            });
+        });
+        document.addEventListener('click', function (e) { if (!pop.hidden && !$('rangePicker').contains(e.target)) closePicker(); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePicker(); });
+        window.addEventListener('resize', function () { if (!pop.hidden) render(); });
 
         var availTimer, availReq = 0;
         function onDatesChanged() {
@@ -501,6 +667,7 @@
             btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Reserving your rooms...';
         });
 
+        paintFields();
         if (validateDates()) fetchAvailability(); else setChip('warn', 'Fix the dates to check availability');
         recalc();
     })();

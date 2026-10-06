@@ -196,4 +196,40 @@
             setTimeout(function () { wa.classList.remove('peek'); }, 7500);
         }
     }
+
+    // ---- Offer countdowns: <div data-ends-at="epochMillis"> ... <span class="js-countdown"></span> ----
+    // When the deadline passes the offer is marked expired and its code can no longer be copied,
+    // so a page left open never keeps showing a coupon that the server would refuse.
+    var timed = document.querySelectorAll('[data-ends-at]');
+    if (timed.length) {
+        var fmt = function (ms) {
+            var s = Math.max(0, Math.floor(ms / 1000));
+            var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+            if (d > 0) return d + 'd ' + h + 'h';
+            if (h > 0) return h + 'h ' + String(m).padStart(2, '0') + 'm';
+            return m + 'm ' + String(sec).padStart(2, '0') + 's';
+        };
+        var tickOffers = function () {
+            var now = Date.now();
+            timed.forEach(function (el) {
+                if (el.classList.contains('is-expired')) return;
+                var left = parseInt(el.getAttribute('data-ends-at'), 10) - now;
+                var label = el.querySelector('.js-countdown');
+                if (left <= 0) {
+                    el.classList.add('is-expired');
+                    if (label) label.textContent = 'Ended';
+                    el.querySelectorAll('[data-code]').forEach(function (c) {
+                        c.removeAttribute('onclick');
+                        c.setAttribute('aria-disabled', 'true');
+                        c.title = 'This offer has ended';
+                    });
+                    return;
+                }
+                if (label) label.textContent = 'Ends in ' + fmt(left);
+                el.classList.toggle('is-ending', left < 10 * 60 * 1000);
+            });
+        };
+        tickOffers();
+        setInterval(tickOffers, 1000);
+    }
 })();

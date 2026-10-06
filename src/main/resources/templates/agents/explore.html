@@ -92,12 +92,18 @@
                     <button type="submit" class="btn btn-link btn-sm text-danger p-0"><i class="bi bi-x-circle"></i> Withdraw request</button>
                 </form>
 
+                <div th:if="${req.status == 'RE_REQUESTED'}" class="itin-ask mb-2">
+                    <i class="bi bi-chat-square-quote"></i>
+                    <div><strong>You asked for changes</strong> <span class="text-muted">- waiting for the agent's new version</span>
+                        <div th:text="${req.reRequestFeedback}">feedback</div></div>
+                </div>
                 <div th:if="${req.currentRevision != null}" class="border rounded-3 p-3 bg-white">
                     <div class="d-flex justify-content-between mb-1">
                         <strong class="small text-primary"><i class="bi bi-journal-text"></i> Itinerary v<span th:text="${req.currentRevision.version}">1</span></strong>
                         <strong class="text-success">$<span th:text="${#numbers.formatDecimal(req.currentRevision.price, 1, 2)}">0</span></strong>
                     </div>
-                    <div th:if="${req.currentRevision.changeNote}" class="small fst-italic text-muted mb-1" th:text="'What changed: ' + ${req.currentRevision.changeNote}"></div>
+                    <div th:if="${req.currentRevision.requestedChanges}" class="small text-muted mb-1"><i class="bi bi-chat-square-quote"></i> You asked: <span th:text="${req.currentRevision.requestedChanges}"></span></div>
+                    <div th:if="${req.currentRevision.changeNote}" class="small fst-italic text-success mb-1"><i class="bi bi-arrow-repeat"></i> What changed: <span th:text="${req.currentRevision.changeNote}"></span></div>
                     <p class="small mb-2" th:text="${req.currentRevision.plan}" style="white-space: pre-line;"></p>
                     <div th:if="${!#lists.isEmpty(req.currentRevision.attractions)}" class="mb-2">
                         <div class="small fw-semibold">Recommended experiences</div>
@@ -109,24 +115,27 @@
                         <summary>Earlier versions</summary>
                         <div th:each="rev, st : ${req.revisions}" th:if="${!st.first}" class="border-start ps-2 my-2">
                             <strong th:text="'v' + ${rev.version}"></strong> &bull; $<span th:text="${#numbers.formatDecimal(rev.price, 1, 2)}"></span>
+                            &bull; <span class="text-muted" th:text="${#temporals.format(rev.createdAt, 'dd MMM HH:mm')}"></span>
+                            <div th:if="${rev.requestedChanges}" class="text-muted"><i class="bi bi-chat-square-quote"></i> You asked: <span th:text="${rev.requestedChanges}"></span></div>
+                            <div th:if="${rev.changeNote}" class="fst-italic"><i class="bi bi-arrow-repeat"></i> <span th:text="${rev.changeNote}"></span></div>
                             <div class="text-muted" th:text="${rev.plan}" style="white-space: pre-line;"></div>
                         </div>
                     </details>
 
                     <div th:if="${req.status == 'PROPOSED'}" class="d-flex gap-2 flex-wrap">
                         <form th:action="@{/agents/request/decision}" method="post" class="m-0">
-                            <input type="hidden" name="requestId" th:value="${req.id}"><input type="hidden" name="decision" value="ACCEPT">
+                            <input type="hidden" name="requestId" th:value="${req.id}"><input type="hidden" name="decision" value="ACCEPT"><input type="hidden" name="version" th:value="${req.currentRevision.version}">
                             <button type="submit" class="btn btn-sm btn-success rounded-pill px-3"><i class="bi bi-check2-circle me-1"></i> Accept</button>
                         </form>
                         <button class="btn btn-sm btn-warning rounded-pill px-3" data-bs-toggle="collapse" th:data-bs-target="'#reReq-' + ${req.id}">Ask for changes</button>
                         <form th:action="@{/agents/request/decision}" method="post" class="m-0">
-                            <input type="hidden" name="requestId" th:value="${req.id}"><input type="hidden" name="decision" value="REJECT">
+                            <input type="hidden" name="requestId" th:value="${req.id}"><input type="hidden" name="decision" value="REJECT"><input type="hidden" name="version" th:value="${req.currentRevision.version}">
                             <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">Decline</button>
                         </form>
                     </div>
                     <div class="collapse mt-2" th:id="'reReq-' + ${req.id}">
                         <form th:action="@{/agents/request/decision}" method="post" class="d-flex gap-2">
-                            <input type="hidden" name="requestId" th:value="${req.id}"><input type="hidden" name="decision" value="RE_REQUEST">
+                            <input type="hidden" name="requestId" th:value="${req.id}"><input type="hidden" name="decision" value="RE_REQUEST"><input type="hidden" name="version" th:value="${req.currentRevision.version}">
                             <input type="text" name="feedback" class="form-control form-control-sm" maxlength="500" placeholder="What should change?" required>
                             <button type="submit" class="btn btn-sm btn-primary">Send</button>
                         </form>

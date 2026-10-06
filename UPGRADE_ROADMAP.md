@@ -24,6 +24,7 @@ Each phase compiles and runs on its own. The status column is updated as phases 
 | 14 | Final proposal audit: no double booking, system-performance monitoring, faster search, use case & activity diagrams, traceability | Proposal admin role + NFR performance/reliability; spec design document | Done |
 | 15 | Finalisation: paginated hotel reviews, consent at sign-up, privacy notice, private payment receipts, ethical considerations | PBI-11 (T-14.2), NFR security, spec design document | Done |
 | 16 | Booking & checkout redesign, stronger card validation, UI bug fixes | PBI-02, PBI-06, NFR usability & security | Done |
+| 17 | Login/register redesign, range calendar, hosted payment gateway (redirect flow) | PBI-02, PBI-10, NFR usability & security | Done |
 
 ## Phase 1 – User accounts & authentication
 - `AppUser` entity stored in MySQL (BCrypt passwords, role, enabled flag, security question).
@@ -153,3 +154,19 @@ Last pass over the proposal, the Agile backlog task lists and the design-documen
 3. **Other fixes** - the hotels page showed the internal role tag (`[ROLE_ADMIN]`); it now shows the user's name
    and "Administrator"/"Hotel manager"/... Admin dashboard: plurals ("1 tourist", "2 hotels to approve") and the
    missing "MB" on the memory figure.
+
+## Phase 17 - Sign-in pages, date calendar and hosted payment page
+1. **Login and register** - full-width emerald scene with "Ayubowan" greeting, postcard photos (Nine Arch Bridge,
+   the south coast...) and destination chips; compact form card with show-password, Caps Lock warning, password
+   strength meter and match hint. Photos are shown at or below their real size (all source images are at most
+   736 px wide), so nothing is stretched or zoomed any more - that was the cause of the blurry images.
+2. **Reservation page** - split hero (hotel story + framed photos at natural size) instead of a stretched,
+   zooming background photo. The native date inputs were replaced by a range calendar: on load the check-out
+   picker allowed days on or before check-in, and only the small icon opened the picker. The calendar picks
+   check-in then check-out, previews the range, blocks past days, stays over 30 nights and check-ins more than a
+   year ahead, and offers Tonight / This weekend / One week shortcuts.
+3. **AuraPay hosted payment page** - card details are no longer posted to the hotel site. The review page opens a
+   payment session (`HostedCheckoutService`) and redirects to `/gateway/{id}`, a separately branded page with a
+   15-minute session timer, card step, 3-D Secure style one-time code (3 tries) and "Cancel and return". The card
+   is charged through the existing `PaymentService` (room locks, attempt limiter, demo decline cards), then the
+   guest is redirected to `/payments/return/{id}`, which reads the outcome from the session on the server.

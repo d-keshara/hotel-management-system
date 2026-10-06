@@ -228,9 +228,10 @@ public class AgentController {
     public String handleProposalDecision(@RequestParam("requestId") Long requestId,
                                          @RequestParam("decision") String decision,
                                          @RequestParam(value = "feedback", required = false) String feedback,
+                                         @RequestParam(value = "version", required = false) Integer version,
                                          Principal principal,
                                          RedirectAttributes redirectAttributes) {
-        flash(redirectAttributes, agentService.handleUserDecision(requestId, principal.getName(), decision, feedback),
+        flash(redirectAttributes, agentService.handleUserDecision(requestId, principal.getName(), decision, feedback, version),
                 "Decision sent to your travel agent.");
         return "redirect:/agents/explore#my-requests";
     }

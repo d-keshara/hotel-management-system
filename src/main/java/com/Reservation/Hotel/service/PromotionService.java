@@ -150,10 +150,63 @@ public class PromotionService {
         return promotionRepository.findById(id);
     }
 
+    /** What a guest would see right now. */
+    public enum PromoState { OFF, SCHEDULED, LIVE, BETWEEN_WINDOWS, EXPIRED }
+
+    public PromoState stateOf(Promotion promo) {
+        return stateOf(promo, LocalDateTime.now());
+    }
+
+    public PromoState stateOf(Promotion promo, LocalDateTime now) {
+        if (promo.getValidUntil() != null && !now.isBefore(promo.getValidUntil())) return PromoState.EXPIRED;
+        if (!promo.isActive()) return PromoState.OFF;
+        if (promo.getValidFrom() != null && now.isBefore(promo.getValidFrom())) return PromoState.SCHEDULED;
+        return isPromotionCurrentlyActive(promo, now) ? PromoState.LIVE : PromoState.BETWEEN_WINDOWS;
+    }
+
+    public boolean isExpired(Promotion promo) {
+        return stateOf(promo) == PromoState.EXPIRED;
+    }
+
+    /**
+     * When the offer stops being usable if it is live right now: the end of the current flash window or the
+     * end date, whichever comes first. Null when it is not live or never ends. Pages count down to this.
+     */
+    public LocalDateTime liveUntil(Promotion promo, LocalDateTime now) {
+        if (stateOf(promo, now) != PromoState.LIVE) return null;
+        LocalDateTime end = promo.getValidUntil();
+        if (promo.getType() == Promotion.PromotionType.COUPON && hasFlashWindow(promo)) {
+            LocalDateTime start = promo.getValidFrom() != null ? promo.getValidFrom() : now;
+            long secondsPassed = Duration.between(start, now).getSeconds();
+            long cycle = promo.getIntervalMinutes() * 60L;
+            LocalDateTime windowEnd = now.minusSeconds(secondsPassed % cycle).plusMinutes(promo.getDurationMinutes());
+            if (end == null || windowEnd.isBefore(end)) end = windowEnd;
+        }
+        return end;
+    }
+
+    /** Start of the next flash window when the coupon is between windows, otherwise null. */
+    public LocalDateTime nextWindowStart(Promotion promo, LocalDateTime now) {
+        if (stateOf(promo, now) != PromoState.BETWEEN_WINDOWS || !hasFlashWindow(promo)) return null;
+        LocalDateTime start = promo.getValidFrom() != null ? promo.getValidFrom() : now;
+        long secondsPassed = Duration.between(start, now).getSeconds();
+        long cycle = promo.getIntervalMinutes() * 60L;
+        LocalDateTime next = now.minusSeconds(secondsPassed % cycle).plusSeconds(cycle);
+        return promo.getValidUntil() != null && !next.isBefore(promo.getValidUntil()) ? null : next;
+    }
+
+    private static boolean hasFlashWindow(Promotion promo) {
+        return promo.getIntervalMinutes() != null && promo.getIntervalMinutes() > 0
+                && promo.getDurationMinutes() != null && promo.getDurationMinutes() > 0;
+    }
+
     public boolean isPromotionCurrentlyActive(Promotion promo) {
+        return isPromotionCurrentlyActive(promo, LocalDateTime.now());
+    }
+
+    public boolean isPromotionCurrentlyActive(Promotion promo, LocalDateTime now) {
         if (!promo.isActive()) return false;
 
-        LocalDateTime now = LocalDateTime.now();
         if (promo.getValidUntil() != null && now.isAfter(promo.getValidUntil())) return false;
 
         LocalDateTime start = promo.getValidFrom() != null ? promo.getValidFrom() : now;

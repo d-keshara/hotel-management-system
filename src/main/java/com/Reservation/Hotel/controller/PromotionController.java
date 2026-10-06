@@ -66,11 +66,34 @@ public class PromotionController {
             promotions = promotions.stream().filter(promotionService::isPromotionCurrentlyActive).collect(Collectors.toList());
         }
         model.addAttribute("promotions", promotions);
-        model.addAttribute("activeCoupons", promotionService.getActiveCouponsForUser());
+        List<Promotion> activeCoupons = promotionService.getActiveCouponsForUser();
+        model.addAttribute("activeCoupons", activeCoupons);
+        addTimingInfo(model, promotions, activeCoupons);
         model.addAttribute("currentFilter", type);
         model.addAttribute("editableIds", promotions.stream().filter(p -> canManage(p, authentication))
                 .map(Promotion::getId).collect(Collectors.toSet()));
         return "promotions/index";
+    }
+
+    /**
+     * Per offer: its real state (live, between flash windows, scheduled, expired, switched off), when the live
+     * window ends (epoch millis, for the on-page countdown) and when the next flash window opens.
+     */
+    private void addTimingInfo(Model model, List<Promotion> promotions, List<Promotion> activeCoupons) {
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        java.util.Map<Long, String> states = new java.util.HashMap<>();
+        java.util.Map<Long, Long> endsAt = new java.util.HashMap<>();
+        java.util.Map<Long, java.time.LocalDateTime> nextStart = new java.util.HashMap<>();
+        java.util.stream.Stream.concat(promotions.stream(), activeCoupons.stream()).distinct().forEach(p -> {
+            states.put(p.getId(), promotionService.stateOf(p, now).name());
+            java.time.LocalDateTime until = promotionService.liveUntil(p, now);
+            if (until != null) endsAt.put(p.getId(), until.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli());
+            java.time.LocalDateTime next = promotionService.nextWindowStart(p, now);
+            if (next != null) nextStart.put(p.getId(), next);
+        });
+        model.addAttribute("promoStates", states);
+        model.addAttribute("promoEndsAt", endsAt);
+        model.addAttribute("promoNextStart", nextStart);
     }
 
     /** Live coupon check used by the booking form's price preview. */
@@ -164,6 +187,11 @@ public class PromotionController {
             problem = "The discount must be between 1% and 90%.";
         } else if (form.getValidFrom() != null && form.getValidUntil() != null && !form.getValidUntil().isAfter(form.getValidFrom())) {
             problem = "The end date must be after the start date.";
+        } else if (form.getValidUntil() != null && !form.getValidUntil().equals(target.getValidUntil())
+                && !form.getValidUntil().isAfter(java.time.LocalDateTime.now())) {
+            problem = "The end date has already passed - choose a time in the future.";
+        } else if (target.getType() == Promotion.PromotionType.COUPON && flashProblem(form) != null) {
+            problem = flashProblem(form);
         } else if (target.getType() == Promotion.PromotionType.COUPON) {
             String code = form.getCode() == null ? "" : form.getCode().trim().toUpperCase();
             if (!code.matches("^[A-Z0-9_-]{3,30}$")) {
@@ -209,6 +237,18 @@ public class PromotionController {
         return "redirect:/promotions";
     }
 
+    /** A flash coupon needs both a cycle and a shorter window, or neither (always valid). */
+    private static String flashProblem(Promotion form) {
+        boolean hasCycle = form.getIntervalMinutes() != null && form.getIntervalMinutes() > 0;
+        boolean hasWindow = form.getDurationMinutes() != null && form.getDurationMinutes() > 0;
+        if (hasCycle != hasWindow) return "Set both the flash window and how often it repeats, or leave both empty.";
+        if (hasCycle && form.getDurationMinutes() >= form.getIntervalMinutes()) {
+            return "The flash window must be shorter than the cycle (e.g. live 15 minutes of every 60).";
+        }
+        if (hasCycle && form.getIntervalMinutes() > 7 * 24 * 60) return "A flash cycle can be at most 7 days.";
+        return null;
+    }
+
     /** Emails the coupon (value, terms, expiry) to every tourist who opted in to promo alerts. */
     @PostMapping("/{id}/send")
     public String sendCoupon(@PathVariable("id") Long id, Authentication authentication, RedirectAttributes redirectAttributes) {
@@ -217,6 +257,8 @@ public class PromotionController {
             redirectAttributes.addFlashAttribute("errorMessage", "You can only send coupons for your own hotels.");
         } else if (promotion.getType() != Promotion.PromotionType.COUPON || !promotion.isActive()) {
             redirectAttributes.addFlashAttribute("errorMessage", "Only active coupons can be sent.");
+        } else if (promotionService.isExpired(promotion)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Coupon " + promotion.getCode() + " has expired - extend its end date before sending it.");
         } else {
             int sent = promotionService.emailCoupon(promotion);
             activityLog.log(authentication.getName(), "PROMOTION_SENT", promotion.getCode() + " to " + sent + " tourist(s)");

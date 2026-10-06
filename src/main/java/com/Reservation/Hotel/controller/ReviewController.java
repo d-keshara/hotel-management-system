@@ -66,6 +66,11 @@ public class ReviewController {
             redirectAttributes.addFlashAttribute("errorMessage", "You can only change your own reviews.");
             return null;
         }
+        String locked = reviewService.editProblem(review);
+        if (locked != null) {
+            redirectAttributes.addFlashAttribute("errorMessage", locked);
+            return null;
+        }
         return review;
     }
 

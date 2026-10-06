@@ -53,7 +53,7 @@
         </div>
 
         <!-- The guest who wrote it can edit or delete it -->
-        <div th:if="${#authorization.expression('isAuthenticated()') and r.username == #authentication.name}" class="d-flex gap-2 mt-1">
+        <div th:if="${#authorization.expression('isAuthenticated()') and r.username == #authentication.name and r.editable}" class="d-flex gap-2 mt-1">
             <a th:href="@{/reviews/{id}/edit(id=${r.id})}" class="btn btn-link btn-sm p-0">Edit my review</a>
             <form th:action="@{/reviews/{id}/delete(id=${r.id})}" method="post" class="m-0" onsubmit="return confirm('Delete your review?');">
                 <button class="btn btn-link btn-sm text-danger p-0" type="submit">Delete</button>

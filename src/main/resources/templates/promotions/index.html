@@ -77,7 +77,9 @@
                 </thead>
                 <tbody>
                 <tr th:each="promo : ${promotions}"
-                    th:if="${#authorization.expression('hasAnyRole(''MANAGER'', ''ADMIN'')') or promo.type.name() == 'DISCOUNT'}">
+                    th:if="${#authorization.expression('hasAnyRole(''MANAGER'', ''ADMIN'')') or promo.type.name() == 'DISCOUNT'}"
+                    th:with="state=${promoStates.get(promo.id)}"
+                    th:attr="data-ends-at=${promoEndsAt.get(promo.id)}" class="promo-row">
 
                     <td>
                         <span th:if="${promo.type.name() == 'COUPON'}" class="badge bg-warning-subtle text-dark border border-warning px-2.5 py-1 rounded-pill fw-bold">
@@ -113,20 +115,29 @@
                         </div>
                         <div class="small text-muted">
                             <i class="bi bi-clock-history me-1"></i>
-                            <span th:text="${promo.validUntil != null ? 'Until ' + #temporals.format(promo.validUntil, 'dd MMM yyyy') : 'No end date'}">No end date</span>
+                            <span th:text="${promo.validUntil != null ? 'Until ' + #temporals.format(promo.validUntil, 'dd MMM yyyy, HH:mm') : 'No end date'}">No end date</span>
                         </div>
                         <div th:if="${promo.terms}" class="small text-muted fst-italic" th:text="${promo.terms}"></div>
                     </td>
 
                     <td>
-                        <span class="luxe-pill"
-                              th:classappend="${promo.active ? 'pill-active' : 'pill-inactive'}"
-                              th:text="${promo.active ? 'Active' : 'Inactive'}"></span>
+                        <span th:switch="${state}">
+                            <span th:case="'LIVE'" class="luxe-pill pill-active"><i class="bi bi-broadcast"></i> Live</span>
+                            <span th:case="'BETWEEN_WINDOWS'" class="luxe-pill pill-pending">Paused</span>
+                            <span th:case="'SCHEDULED'" class="luxe-pill pill-pending">Scheduled</span>
+                            <span th:case="'EXPIRED'" class="luxe-pill pill-cancelled">Expired</span>
+                            <span th:case="*" class="luxe-pill pill-inactive">Switched off</span>
+                        </span>
+                        <small class="d-block text-muted mt-1 js-countdown" th:if="${state == 'LIVE' and promoEndsAt.get(promo.id) != null}"></small>
+                        <small class="d-block text-muted mt-1" th:if="${promoNextStart.get(promo.id) != null}"
+                               th:text="${'Next window ' + #temporals.format(promoNextStart.get(promo.id), 'dd MMM, HH:mm')}"></small>
+                        <small class="d-block text-muted mt-1" th:if="${state == 'SCHEDULED'}"
+                               th:text="${'Starts ' + #temporals.format(promo.validFrom, 'dd MMM, HH:mm')}"></small>
                     </td>
 
                     <td sec:authorize="hasAnyRole('MANAGER', 'ADMIN')" class="text-end pe-4">
                         <div class="d-flex gap-1.5 justify-content-end" th:if="${editableIds.contains(promo.id)}">
-                            <form th:if="${promo.type.name() == 'COUPON' and promo.active}" th:action="@{/promotions/{id}/send(id=${promo.id})}" method="post" class="m-0 d-inline"
+                            <form th:if="${promo.type.name() == 'COUPON' and promo.active and state != 'EXPIRED'}" th:action="@{/promotions/{id}/send(id=${promo.id})}" method="post" class="m-0 d-inline"
                                   onsubmit="return confirm('Email this coupon to every tourist who opted in to promotional alerts?');">
                                 <button type="submit" class="btn btn-sm btn-outline-success rounded-pill px-2.5" title="Email coupon to tourists">
                                     <i class="bi bi-envelope-paper me-1"></i> Send
@@ -183,15 +194,16 @@
                     <p class="small text-muted mb-0">Flash vouchers cycle periodically throughout the day. Please check back shortly!</p>
                 </div>
 
-                <div th:each="coupon : ${activeCoupons}" class="coupon-ticket mb-3 shadow-sm">
+                <div th:each="coupon : ${activeCoupons}" class="coupon-ticket mb-3 shadow-sm" th:attr="data-ends-at=${promoEndsAt.get(coupon.id)}">
                     <div>
                         <div class="d-flex align-items-center gap-2 mb-1">
                             <span class="coupon-code-pill" th:text="${coupon.code}" th:attr="data-code=${coupon.code}" onclick="copyToClipboard(this.dataset.code, 'Flash Coupon')" title="Click to copy">
                                 FLASH20
                             </span>
-                            <span class="badge bg-success text-white px-2 py-1 rounded-pill small">
-                                <i class="bi bi-check-circle me-1"></i> Live Now
+                            <span class="badge bg-success text-white px-2 py-1 rounded-pill small live-badge">
+                                <i class="bi bi-check-circle me-1"></i> Live now
                             </span>
+                            <small class="text-muted js-countdown" th:if="${promoEndsAt.get(coupon.id) != null}"></small>
                         </div>
                         <div class="fw-bold text-dark" th:text="${coupon.discountPercentage + '% OFF Stays'}">20% OFF</div>
                         <small class="text-muted" th:text="${coupon.description}">Flash promotion deal</small>

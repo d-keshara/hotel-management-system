@@ -31,8 +31,28 @@ public class ReviewService {
     /** A stay is complete when an approved booking's check-out date has arrived, or the guest checked out early. */
     public boolean isStayCompleted(Booking booking) {
         if (booking == null || !"APPROVED".equals(booking.getStatus())) return false;
-        return booking.isRoomReleased()
+        boolean checkedIn = booking.getCheckInDate() == null || !booking.getCheckInDate().isAfter(LocalDate.now());
+        return (booking.isRoomReleased() && checkedIn)
                 || (booking.getCheckOutDate() != null && !booking.getCheckOutDate().isAfter(LocalDate.now()));
+    }
+
+    /** Days after check-out during which a stay can be reviewed. */
+    public static final int REVIEW_WINDOW_DAYS = 30;
+
+    /** The day the stay ended: the check-out date, or the day the guest left early. */
+    public static LocalDate stayEnded(Booking booking) {
+        LocalDate end = booking.getCheckOutDate();
+        if (booking.isRoomReleased() && booking.getRoomReleasedAt() != null) {
+            LocalDate left = booking.getRoomReleasedAt().toLocalDate();
+            if (end == null || left.isBefore(end)) end = left;
+        }
+        return end;
+    }
+
+    /** Last day a review can be written for this stay (null when the stay has no end date). */
+    public static LocalDate reviewDeadline(Booking booking) {
+        LocalDate end = stayEnded(booking);
+        return end == null ? null : end.plusDays(REVIEW_WINDOW_DAYS);
     }
 
     /** @return null when the user may review this booking, otherwise why not */
@@ -41,6 +61,18 @@ public class ReviewService {
         if (!booking.getUsername().equals(username)) return "You can only review your own stays.";
         if (!isStayCompleted(booking)) return "You can review the hotel once your stay is completed.";
         if (reviewRepository.existsByBookingId(booking.getId())) return "You have already reviewed this stay.";
+        LocalDate deadline = reviewDeadline(booking);
+        if (deadline != null && LocalDate.now().isAfter(deadline)) {
+            return "Reviews can be written up to " + REVIEW_WINDOW_DAYS + " days after check-out - the window for this stay closed on "
+                    + deadline.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy")) + ".";
+        }
+        return null;
+    }
+
+    /** @return null when the guest may still edit or delete this review, otherwise why not */
+    public String editProblem(Review review) {
+        if (review.getManagerReply() != null) return "The hotel has already replied to this review, so it can no longer be changed.";
+        if (!review.isEditable()) return "Reviews can only be edited or deleted within " + Review.EDIT_WINDOW_DAYS + " days of posting.";
         return null;
     }
 

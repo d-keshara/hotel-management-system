@@ -78,7 +78,8 @@
                     <div th:each="rev : ${req.revisions}" class="small border-start border-3 ps-2 my-2">
                         <strong th:text="'v' + ${rev.version}">v1</strong> &bull; $<span th:text="${#numbers.formatDecimal(rev.price, 1, 2)}"></span>
                         &bull; <span class="text-muted" th:text="${#temporals.format(rev.createdAt, 'dd MMM HH:mm')}"></span>
-                        <div th:if="${rev.changeNote}" class="fst-italic" th:text="${rev.changeNote}"></div>
+                        <div th:if="${rev.requestedChanges}" class="text-muted"><i class="bi bi-chat-square-quote"></i> Traveller asked: <span th:text="${rev.requestedChanges}"></span></div>
+                        <div th:if="${rev.changeNote}" class="fst-italic"><i class="bi bi-arrow-repeat"></i> You changed: <span th:text="${rev.changeNote}"></span></div>
                     </div>
                 </details>
 
@@ -94,7 +95,7 @@
                                    th:value="${req.proposedPrice > 0 ? req.proposedPrice : ''}">
                         </div>
                         <div class="col-md-8" th:if="${!#lists.isEmpty(req.revisions)}">
-                            <input type="text" name="changeNote" class="form-control form-control-sm" maxlength="500" placeholder="What changed in this version?">
+                            <input type="text" name="changeNote" class="form-control form-control-sm" maxlength="500" required placeholder="What changed in this version? (shown to the traveller)">
                         </div>
                     </div>
                     <details class="mb-2">

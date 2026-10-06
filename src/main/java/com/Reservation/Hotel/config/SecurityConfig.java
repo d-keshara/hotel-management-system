@@ -57,7 +57,7 @@ public class SecurityConfig {
 
                         // ---------- Bookings (Manager handles approvals etc.; Admin is view-only) ----------
                         .requestMatchers("/bookings/*/approve", "/bookings/*/reject", "/bookings/*/release-room", "/bookings/*/manager-cancel", "/bookings/*/settle-refund", "/bookings/*/delete").hasRole("MANAGER")
-                        .requestMatchers("/bookings/new/**", "/payments/**").hasAnyRole("USER", "AGENT")
+                        .requestMatchers("/bookings/new/**", "/payments/**", "/gateway/**").hasAnyRole("USER", "AGENT")
 
                         // ---------- Promotion ----------
                         .requestMatchers("/promotions/new/**", "/promotions/create-type", "/promotions/*/edit", "/promotions/*/update", "/promotions/*/delete", "/promotions/*/send").hasAnyRole("MANAGER", "ADMIN")

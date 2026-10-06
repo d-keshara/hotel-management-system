@@ -222,6 +222,9 @@ public class AgentService {
         if (!req.isOpenForProposal()) return "This request is already " + req.getStatus().toLowerCase() + ".";
         if (plan == null || plan.isBlank()) return "Write the itinerary plan.";
         if (price < 0) return "Price cannot be negative.";
+        if (!req.getRevisions().isEmpty() && (changeNote == null || changeNote.isBlank())) {
+            return "Say what changed in this version - the traveller sees it next to the new plan.";
+        }
 
         ItineraryRevision rev = new ItineraryRevision();
         rev.setRequest(req);
@@ -229,6 +232,8 @@ public class AgentService {
         rev.setPlan(plan.trim());
         rev.setPrice(price);
         rev.setChangeNote(changeNote == null || changeNote.isBlank() ? null : changeNote.trim());
+        // Keep the traveller's request with the version that answers it, so the history shows both sides
+        if ("RE_REQUESTED".equals(req.getStatus())) rev.setRequestedChanges(req.getReRequestFeedback());
         rev.setAttractions(new ArrayList<>(attractions));
         req.getRevisions().add(0, rev);
 
@@ -253,9 +258,22 @@ public class AgentService {
      */
     @Transactional
     public String handleUserDecision(Long requestId, String username, String decision, String feedback) {
+        return handleUserDecision(requestId, username, decision, feedback, null);
+    }
+
+    /**
+     * @param version the itinerary version the traveller was looking at; if the agent has sent a newer one in
+     *                the meantime the decision is refused, so nobody accepts (or rejects) a plan they never saw
+     */
+    @Transactional
+    public String handleUserDecision(Long requestId, String username, String decision, String feedback, Integer version) {
         VacationRequest req = getVacationRequestById(requestId);
         if (req == null || !username.equals(req.getUserUsername())) return "That request was not found.";
         if (!"PROPOSED".equals(req.getStatus())) return "There is no proposal waiting for your decision.";
+        if (version != null && req.getCurrentRevision() != null && req.getCurrentRevision().getVersion() != version) {
+            return "Your agent has just sent a newer version (v" + req.getCurrentRevision().getVersion()
+                    + "). Please review it before deciding.";
+        }
 
         AgentProfile agent = req.getAgentProfile();
         String title;

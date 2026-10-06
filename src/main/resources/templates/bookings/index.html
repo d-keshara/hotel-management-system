@@ -218,7 +218,7 @@
                                     </button>
                                 </form>
                                 <!-- Guest left before the check-out date: make the room available again (booking itself is unchanged) -->
-                                <form th:if="${booking.roomHeld}" th:action="@{/bookings/{id}/release-room(id=${booking.id})}" method="post" class="m-0"
+                                <form th:if="${booking.roomHeld and !booking.checkInDate.isAfter(#temporals.createToday())}" th:action="@{/bookings/{id}/release-room(id=${booking.id})}" method="post" class="m-0"
                                       onsubmit="return confirm('Mark this room as available again? Use this when the guest has left before the check-out date.');">
                                     <button type="submit" class="btn btn-sm btn-outline-success rounded-pill px-3" title="Guest has left - make the room available again">
                                         <i class="bi bi-door-open me-1"></i> Mark Room Available
@@ -275,6 +275,8 @@
                            class="btn btn-sm btn-luxe-gold rounded-pill px-3">
                             <i class="bi bi-star me-1"></i> Review stay
                         </a>
+                        <small th:if="${reviewBy.get(booking.id) != null}" class="d-block text-muted"
+                               th:text="${'Review by ' + #temporals.format(reviewBy.get(booking.id), 'dd MMM yyyy')}">Review by</small>
                         <span th:if="${reviewedIds.contains(booking.id)}" class="small text-success"><i class="bi bi-check2-circle"></i> Reviewed</span>
 
                         <!-- Manager: Permanently remove closed record -->

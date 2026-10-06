@@ -120,6 +120,10 @@ public class BookingService {
         if (booking.getCheckOutDate() != null && booking.getCheckOutDate().isBefore(java.time.LocalDate.now())) {
             return "The check-out date has already passed - the room is available again automatically.";
         }
+        if (booking.getCheckInDate() != null && booking.getCheckInDate().isAfter(java.time.LocalDate.now())) {
+            // Otherwise a stay that never happened would count as completed (and could be reviewed)
+            return "The guest has not checked in yet - cancel the booking instead of releasing the room.";
+        }
         booking.setRoomReleased(true);
         booking.setRoomReleasedAt(java.time.LocalDateTime.now());
         bookingRepository.save(booking);

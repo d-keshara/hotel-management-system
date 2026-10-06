@@ -171,7 +171,16 @@ public class HomeController {
         List<Promotion> offers = new ArrayList<>(promotionService.getActiveCouponsForUser());
         offers.addAll(promotionService.getActiveDiscountsForUser());
         offers.sort(Comparator.comparing((Promotion p) -> p.getDiscountPercentage() == null ? 0 : p.getDiscountPercentage()).reversed());
-        model.addAttribute("offers", offers.stream().limit(3).collect(Collectors.toList()));
+        List<Promotion> shownOffers = offers.stream().limit(3).collect(Collectors.toList());
+        model.addAttribute("offers", shownOffers);
+        // When each offer stops (end of the flash window or end date) - the cards count down and retire themselves
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        Map<Long, Long> offerEndsAt = new java.util.HashMap<>();
+        for (Promotion p : shownOffers) {
+            java.time.LocalDateTime until = promotionService.liveUntil(p, now);
+            if (until != null) offerEndsAt.put(p.getId(), until.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli());
+        }
+        model.addAttribute("offerEndsAt", offerEndsAt);
 
         // Personal recommendations from the tourist's travel preferences (Phase 13.3)
         AppUser me = authentication == null ? null : userService.findByUsername(authentication.getName()).orElse(null);

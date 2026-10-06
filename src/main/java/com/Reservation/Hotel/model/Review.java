@@ -75,6 +75,17 @@ public class Review {
     public boolean isHidden() { return hidden; }
     public void setHidden(boolean hidden) { this.hidden = hidden; }
 
+    /** Days after posting during which the guest may still edit or delete the review. */
+    public static final int EDIT_WINDOW_DAYS = 14;
+
+    /**
+     * A review can be changed only for a while after posting, and never once the hotel has replied publicly -
+     * otherwise the reply could end up answering something the guest no longer says.
+     */
+    public boolean isEditable() {
+        return managerReply == null && createdAt != null && createdAt.isAfter(LocalDateTime.now().minusDays(EDIT_WINDOW_DAYS));
+    }
+
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }

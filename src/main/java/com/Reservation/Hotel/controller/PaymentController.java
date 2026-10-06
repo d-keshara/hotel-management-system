@@ -2,7 +2,8 @@ package com.Reservation.Hotel.controller;
 
 import com.Reservation.Hotel.model.Booking;
 import com.Reservation.Hotel.model.Payment;
-import com.Reservation.Hotel.payment.CardDetails;
+import com.Reservation.Hotel.payment.HostedCheckoutService;
+import com.Reservation.Hotel.payment.HostedPaymentSession;
 import com.Reservation.Hotel.payment.PaymentService;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -10,21 +11,28 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.time.YearMonth;
+import java.time.Instant;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/** Checkout page for paying bookings online by card (Phase 13.1). */
+/**
+ * Hotel-site side of online card payment (Phase 13.1, redirect flow since Phase 17):
+ * review the order, hand over to the hosted payment page, then read the result when the guest comes back.
+ * Card details are never posted to the hotel site itself.
+ */
 @Controller
 @RequestMapping("/payments")
 public class PaymentController {
 
     private final PaymentService paymentService;
+    private final HostedCheckoutService hostedCheckout;
 
-    public PaymentController(PaymentService paymentService) {
+    public PaymentController(PaymentService paymentService, HostedCheckoutService hostedCheckout) {
         this.paymentService = paymentService;
+        this.hostedCheckout = hostedCheckout;
     }
 
+    /** Order review - the last page on the hotel site before the gateway. */
     @GetMapping("/checkout")
     public String checkout(@RequestParam(value = "bookingIds", required = false) List<Long> bookingIds,
                            Authentication authentication, Model model, RedirectAttributes redirectAttributes) {
@@ -35,37 +43,40 @@ public class PaymentController {
         }
         model.addAttribute("bookings", bookings);
         model.addAttribute("total", PaymentService.total(bookings));
-        model.addAttribute("attemptsLeft", paymentService.attemptsLeft(authentication.getName()));
+        model.addAttribute("attemptsLeft", hostedCheckout.attemptsLeft(authentication.getName(), Instant.now()));
         return "payments/checkout";
     }
 
-    @PostMapping("/checkout")
-    public String pay(@RequestParam("bookingIds") List<Long> bookingIds,
-                      @RequestParam("cardHolder") String cardHolder,
-                      @RequestParam("cardNumber") String cardNumber,
-                      @RequestParam("expiry") String expiry,
-                      @RequestParam("cvv") String cvv,
-                      Authentication authentication, Model model, RedirectAttributes redirectAttributes) {
+    /** Opens a payment session and redirects the guest to the hosted payment page. */
+    @PostMapping("/checkout/start")
+    public String start(@RequestParam("bookingIds") List<Long> bookingIds, Authentication authentication,
+                        RedirectAttributes redirectAttributes) {
         List<Booking> bookings = paymentService.payableBookings(bookingIds, authentication.getName());
         if (bookings.isEmpty()) {
             redirectAttributes.addFlashAttribute("errorMessage", "Those bookings no longer need payment.");
             return "redirect:/bookings";
         }
-        CardDetails card = new CardDetails(cardHolder, cardNumber, expiry, cvv);
-        PaymentService.PaymentOutcome outcome = paymentService.pay(bookings, card, authentication.getName());
-        if (!outcome.success()) {
-            // Show the form again; the card number and CVV are deliberately not sent back to the page
-            model.addAttribute("bookings", bookings);
-            model.addAttribute("total", PaymentService.total(bookings));
-            model.addAttribute("errorMessage", outcome.message());
-            model.addAttribute("cardHolder", cardHolder);
-            model.addAttribute("attemptsLeft", paymentService.attemptsLeft(authentication.getName()));
-            // Highlight the field the problem belongs to (card number and CVV are never sent back)
-            CardDetails.Problem problem = card.problem(YearMonth.now());
-            if (problem != null) model.addAttribute("errorField", problem.field());
-            return "payments/checkout";
+        HostedPaymentSession session = hostedCheckout.create(bookings, authentication.getName(), Instant.now());
+        return "redirect:/gateway/" + session.getId();
+    }
+
+    /** The gateway sends the guest back here. The outcome is read from the session on the server. */
+    @GetMapping("/return/{sessionId}")
+    public String returned(@PathVariable String sessionId, Authentication authentication, RedirectAttributes redirectAttributes) {
+        HostedPaymentSession s = hostedCheckout.find(sessionId, authentication.getName(), Instant.now());
+        if (s == null) {
+            redirectAttributes.addFlashAttribute("errorMessage", "We could not find that payment. You have not been charged.");
+            return "redirect:/bookings";
         }
-        return "redirect:/payments/" + outcome.payment().getTransactionId();
+        String retry = "redirect:/payments/checkout?" + s.getBookingIds().stream().map(id -> "bookingIds=" + id).collect(Collectors.joining("&"));
+        return switch (s.getStatus()) {
+            case PAID -> "redirect:/payments/" + s.getTransactionId();
+            case OPEN, AWAITING_OTP -> "redirect:/gateway/" + s.getId();
+            default -> {
+                redirectAttributes.addFlashAttribute("errorMessage", s.getMessage());
+                yield paymentService.payableBookings(s.getBookingIds(), authentication.getName()).isEmpty() ? "redirect:/bookings" : retry;
+            }
+        };
     }
 
     /** Payment receipt (only for the guest who paid). */

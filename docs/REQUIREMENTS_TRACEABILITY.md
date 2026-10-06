@@ -36,6 +36,7 @@ Verification legend:
 |---|---|---|
 | Search hotels | `HotelSearchService` (location, price, amenities, dates, guests, sorting) | E2E: each filter, injection-style input safe |
 | Real-time room availability | Search hides rooms booked for the chosen nights | E2E: date + guest search |
+| Pay on a hosted payment page (redirect flow) | `PaymentController.start` -> `GatewayController` (AuraPay page: card, one-time code) -> `PaymentController.returned` reads the result from `HostedCheckoutService` on the server; sessions are per user and expire after 15 minutes | JUnit `WebFlowIntegrationTest.hostedGatewayRedirectFlowConfirmsTheBooking`, `gatewaySessionsArePrivateAndCanBeCancelled`, `declinedCardReturnsToReviewWithTheBankMessage`, `CheckoutValidationTest.hostedPaymentSessionsExpireAndStayWithTheirOwner` |
 | Book rooms with online payment, instant confirmation | `PaymentController`, `PaymentService.pay` (Luhn/expiry/CVV, gateway, booking APPROVED at once) | E2E: declined, expired and invalid cards refused, valid card approves instantly, no double charge |
 | No room is ever sold twice | Room row lock `RoomRepository.lockAllById` before every confirmation (card payment, manager approval, guest edit) | JUnit `ConcurrentBookingTest` (8 simultaneous payments / approvals / edits -> exactly 1 wins); E2E on MySQL |
 | Managers view, approve and manage reservations | `BookingController` approve / reject / cancel / release / refund (own hotels only) | E2E: full refund lifecycle, other manager refused |
