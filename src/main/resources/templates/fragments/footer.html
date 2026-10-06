@@ -57,9 +57,16 @@
         </div>
         <div class="footer-bottom d-flex flex-column flex-md-row justify-content-between gap-2 small">
             <span>&copy; 2026 Aura Grand Luxe &mdash; SE2030 Hotel Reservation System for Tourists</span>
-            <span>Prices in USD &bull; Secure, role-based access</span>
+            <span><a th:href="@{/privacy}" class="text-reset">Privacy notice</a> &middot; Designed and developed by GROUP06</span>
         </div>
     </div>
+
+    <!-- Floating WhatsApp button for inquiries (opens a chat with a ready-made first message) -->
+    <a class="wa-float" href="https://wa.me/94701706547?text=Hello%20Aura%20Grand%20Luxe%21%20I%27m%20planning%20a%20trip%20to%20Sri%20Lanka%20and%20would%20like%20to%20make%20an%20inquiry%20about%20booking%20a%20stay.%20Could%20you%20please%20help%20me%3F" target="_blank" rel="noopener" data-wa
+       aria-label="Chat with us on WhatsApp: +94 70 170 6547">
+        <span class="wa-label">Chat with us on WhatsApp<small>+94 70 170 6547 &middot; usually replies fast</small></span>
+        <span class="wa-btn"><i class="bi bi-whatsapp"></i></span>
+    </a>
 
     <!-- Global toast (copy-to-clipboard feedback etc.) -->
     <div id="luxeToast" class="luxe-toast">

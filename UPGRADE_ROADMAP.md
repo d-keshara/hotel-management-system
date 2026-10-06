@@ -21,6 +21,8 @@ Each phase compiles and runs on its own. The status column is updated as phases 
 | 11 | Report support: design-pattern write-up, class & ER diagrams | Spec: Design document / final report | Done |
 | 12 | Final verification and test-data cleanup | Spec: "Integration & Stability" (10 marks) | Done |
 | 13 | Full proposal fit: online payment, hotel staff, travel preferences, activities on bookings, data protection | Proposal gaps | Done |
+| 14 | Final proposal audit: no double booking, system-performance monitoring, faster search, use case & activity diagrams, traceability | Proposal admin role + NFR performance/reliability; spec design document | Done |
+| 15 | Finalisation: paginated hotel reviews, consent at sign-up, privacy notice, private payment receipts, ethical considerations | PBI-11 (T-14.2), NFR security, spec design document | Done |
 
 ## Phase 1 – User accounts & authentication
 - `AppUser` entity stored in MySQL (BCrypt passwords, role, enabled flag, security question).
@@ -108,3 +110,28 @@ Closes the gaps found in the proposal review:
 4. **Suggested activities alongside bookings** - nearby experiences shown for each upcoming stay
 5. **Data protection** ("payments and personal data are encrypted") - AES-GCM encryption of personal fields at
    rest, optional HTTPS profile
+
+## Phase 14 - Final proposal audit
+Every proposal requirement was re-checked end to end (data injected phase by phase through the web pages
+against MySQL, 231 checks) - see `docs/REQUIREMENTS_TRACEABILITY.md`. Gaps found and closed:
+1. **Double booking under simultaneous requests** (reliability) - two guests paying for the same room at the same
+   moment could both be confirmed. Every confirmation (card payment, manager approval, guest edit that stays
+   approved) now locks the room row before re-checking for a clash. `ConcurrentBookingTest` proves only one wins.
+2. **"Administrator can monitor system performance"** - new *System health* panel on the admin dashboard
+   (response times, error rate, uptime, database, memory, slowest pages) fed by `RequestMetricsFilter`.
+3. **"Fast search results even during high traffic"** - search loaded ratings with two queries per hotel and
+   rooms one hotel at a time. Ratings now come from one grouped query and lazy collections are batch-loaded.
+   With 329 hotels and 20 concurrent users: 16 -> 65 requests/s, median 1386 -> 266 ms.
+4. **Design document** - use case diagrams and one activity diagram per major function added to `docs/DIAGRAMS.md`.
+
+## Phase 15 - Finalisation
+Last pass over the proposal, the Agile backlog task lists and the design-document structure:
+1. **Paginated reviews** (backlog task T-14.2 "fetch and paginate reviews per hotel") - the hotel page shows
+   5 reviews per page; the average and star distribution still count every visible review.
+2. **User consent** - sign-up requires accepting the new privacy notice (`/privacy`, also linked in the footer).
+   Promotional emails are now opt-in: the box is unticked at sign-up (previously every new tourist was opted in).
+3. **Ethical considerations** - `docs/ETHICAL_CONSIDERATIONS.md` for the design document (privacy, consent,
+   fairness of reviews, accountability, accessibility, upload safety, honest list of remaining limitations).
+4. **Private payment receipts** - receipts were served as static files to any logged-in user with the link.
+   They are now served by `/bookings/{id}/receipt-file`, which only allows the guest, that hotel's manager and
+   admins; the direct `/uploads/receipts/` path is blocked. Managers get a "View receipt" link on the bookings list.

@@ -25,17 +25,24 @@ import java.util.stream.Collectors;
 @Controller
 public class HomeController {
 
-    /** A destination tile on the home page. */
+    /** A destination tile / map pin on the home page. */
     public static class Destination {
-        private final String name, region, tagline, image;
+        private final String name, region, tagline, image, labelSide;
         private final long stays;
+        private final double mapX, mapY;
+        private final boolean featured;
 
-        public Destination(String name, String region, String tagline, String image, long stays) {
+        public Destination(String name, String region, String tagline, String image, long stays,
+                           double mapX, double mapY, String labelSide, boolean featured) {
             this.name = name;
             this.region = region;
             this.tagline = tagline;
             this.image = image;
             this.stays = stays;
+            this.mapX = mapX;
+            this.mapY = mapY;
+            this.labelSide = labelSide;
+            this.featured = featured;
         }
 
         public String getName() { return name; }
@@ -43,28 +50,60 @@ public class HomeController {
         public String getTagline() { return tagline; }
         public String getImage() { return image; }
         public long getStays() { return stays; }
+        /** Position of the town on the home page island map (SVG units, viewBox 0 0 430 725). */
+        public double getMapX() { return mapX; }
+        public double getMapY() { return mapY; }
+        /** Where the pin's name goes: l(eft), r(ight) or b(elow). */
+        public String getLabelSide() { return labelSide; }
+        /** The six headline destinations get the big pins and the photo tiles. */
+        public boolean isFeatured() { return featured; }
     }
 
-    /** Featured destinations (name used as the search keyword) with the photo that represents them. */
+    /**
+     * Destinations (name used as the search keyword): region, tagline, photo, and position on the island map
+     * (x = (longitude - 79.6) * 160 + 20, y = (9.95 - latitude) * 160 + 14) plus the side for the pin label.
+     * The first six are the featured ones shown as photo tiles.
+     */
     private static final List<String[]> DESTINATIONS = List.of(
-            new String[]{"Galle", "Southern coast", "Dutch fort, sunsets & boutique villas", "/images/stays/sunset-pool.jpg"},
-            new String[]{"Mirissa", "Southern coast", "Whale watching & palm-lined bays", "/images/stays/beach-deck.jpg"},
-            new String[]{"Ella", "Hill country", "Tea hills, trails & the Nine Arch Bridge", "/images/stays/hillside-terrace.jpg"},
-            new String[]{"Sigiriya", "Cultural triangle", "The Lion Rock & jungle hideaways", "/images/stays/rock-view-pool.jpg"},
-            new String[]{"Nuwara Eliya", "Hill country", "Colonial charm in 'Little England'", "/images/stays/hill-country-hotel.jpg"},
-            new String[]{"Arugam Bay", "East coast", "World-class surf & laid-back beaches", "/images/stays/surf-beach.jpg"}
+            new String[]{"Galle", "Southern coast", "Dutch fort, sunsets & boutique villas", "/images/stays/sunset-pool.jpg", "119.2", "641.2", "l"},
+            new String[]{"Mirissa", "Southern coast", "Whale watching & palm-lined bays", "/images/stays/beach-deck.jpg", "157.6", "654", "b"},
+            new String[]{"Ella", "Hill country", "Tea hills, trails & the Nine Arch Bridge", "/images/stays/nine-arch-bridge.jpg", "252", "506.8", "r"},
+            new String[]{"Sigiriya", "Cultural triangle", "The Lion Rock & jungle hideaways", "/images/stays/rock-view-pool.jpg", "205.6", "332.4", "b"},
+            new String[]{"Nuwara Eliya", "Hill country", "Colonial charm in 'Little England'", "/images/stays/hill-country-hotel.jpg", "208.8", "490.8", "l"},
+            new String[]{"Arugam Bay", "East coast", "World-class surf & laid-back beaches", "/images/stays/surf-beach.jpg", "378.4", "511.6", "b"},
+            new String[]{"Colombo", "Western coast", "Capital buzz, Galle Face Green & rooftop bars", "/images/stays/night-pool-villa.jpg", "61.6", "497.2", "b"},
+            new String[]{"Negombo", "Western coast", "Lagoon fishing town minutes from the airport", "/images/stays/beach-resort-lawn.jpg", "58.4", "452.4", "r"},
+            new String[]{"Kurunegala", "North Western", "Elephant Rock & quiet temple towns", "/images/stays/white-villa.jpg", "141.6", "407.6", "l"},
+            new String[]{"Dambulla", "Cultural triangle", "Golden cave temples over 2,000 years old", "/images/stays/hillside-terrace.jpg", "188", "348.4", "l"},
+            new String[]{"Anuradhapura", "Cultural triangle", "Sacred ancient capital & giant stupas", "/images/stays/resort-garden-pool.jpg", "148", "276.4", "r"},
+            new String[]{"Mannar", "Northern Province", "Baobab trees, flamingos & quiet beaches", "/images/stays/beach-deck.jpg", "68", "169.2", "r"},
+            new String[]{"Jaffna", "Northern Province", "Tamil culture, Hindu temples & lagoon islands", "/images/stays/white-villa.jpg", "85.6", "60.4", "r"},
+            new String[]{"Vavuniya", "Northern Province", "The gateway to the north", "/images/stays/resort-garden-pool.jpg", "164", "206", "r"},
+            new String[]{"Trincomalee", "East coast", "Nilaveli beaches & a deep natural harbour", "/images/stays/ocean-infinity-pool.jpg", "277.6", "234.8", "r"},
+            new String[]{"Batticaloa", "East coast", "Lagoons, a lighthouse & the singing fish", "/images/stays/sunset-pool.jpg", "354.4", "370.8", "l"},
+            new String[]{"Polonnaruwa", "Cultural triangle", "Medieval royal city & the Gal Vihara", "/images/stays/lakeside-dining.jpg", "244", "335.6", "r"},
+            new String[]{"Kandy", "Hill country", "Temple of the Tooth & lakeside charm", "/images/stays/hill-country-hotel.jpg", "184.8", "439.6", "r"},
+            new String[]{"Yala", "Deep south", "Leopards, elephants & a wild coastline", "/images/stays/resort-garden-pool.jpg", "316", "582", "r"},
+            new String[]{"Hambantota", "Deep south", "Bird sanctuaries & quiet golden sand", "/images/stays/sunset-pool.jpg", "263.2", "626.8", "l"},
+            new String[]{"Bentota", "South-west coast", "River safaris, turtles & Ayurveda", "/images/stays/deck-infinity-pool.jpg", "84", "578.8", "r"},
+            new String[]{"Ratnapura", "Sabaragamuwa", "City of gems & rainforest trails", "/images/stays/hillside-terrace.jpg", "148", "537.2", "l"}
     );
 
-    /** Photo used behind an attraction card, by category. */
-    public static final Map<String, String> CATEGORY_IMAGES = Map.of(
-            "Beach", "/images/stays/beach-resort-lawn.jpg",
-            "Nature", "/images/stays/hillside-terrace.jpg",
-            "Culture & Heritage", "/images/stays/rock-view-pool.jpg",
-            "Wildlife", "/images/stays/coast-aerial.jpg",
-            "Adventure", "/images/stays/surf-beach.jpg",
-            "Food & Drink", "/images/stays/local-cuisine.jpg",
-            "Shopping", "/images/stays/lakeside-dining.jpg",
-            "Wellness", "/images/stays/deck-infinity-pool.jpg"
+    /** The grand island loop drawn on the map, in travel order (starts and ends in Colombo). */
+    private static final List<String> ROUTE = List.of("Colombo", "Negombo", "Kurunegala", "Dambulla", "Anuradhapura", "Mannar",
+            "Jaffna", "Vavuniya", "Trincomalee", "Batticaloa", "Polonnaruwa", "Sigiriya", "Kandy", "Nuwara Eliya", "Ella",
+            "Arugam Bay", "Yala", "Hambantota", "Mirissa", "Galle", "Bentota", "Ratnapura");
+
+    /**
+     * Photos that really show a particular attraction. Attractions without one do not get a stand-in photo
+     * (a wrong picture is worse than none).
+     */
+    public static final Map<String, String> ATTRACTION_IMAGES = Map.of(
+            "Nine Arch Bridge", "/images/stays/nine-arch-bridge.jpg",
+            "Sigiriya Rock Fortress", "/images/stays/rock-view-pool.jpg",
+            "Galle Face Green street food", "/images/stays/local-cuisine.jpg",
+            "Unawatuna Beach", "/images/stays/beach-resort-lawn.jpg",
+            "Ayurvedic spa treatment", "/images/stays/deck-infinity-pool.jpg"
     );
 
     private final HotelService hotelService;
@@ -99,11 +138,17 @@ public class HomeController {
         model.addAttribute("featured", featured);
 
         // Destinations with the number of verified stays in each
-        List<Destination> destinations = DESTINATIONS.stream().map(d -> new Destination(d[0], d[1], d[2], d[3],
-                approved.stream().filter(h -> h.getLocation() != null
-                        && h.getLocation().toLowerCase(Locale.ROOT).contains(d[0].toLowerCase(Locale.ROOT))).count()))
-                .collect(Collectors.toList());
+        List<Destination> destinations = new ArrayList<>();
+        for (int i = 0; i < DESTINATIONS.size(); i++) {
+            String[] d = DESTINATIONS.get(i);
+            long stays = approved.stream().filter(h -> h.getLocation() != null
+                    && h.getLocation().toLowerCase(Locale.ROOT).contains(d[0].toLowerCase(Locale.ROOT))).count();
+            destinations.add(new Destination(d[0], d[1], d[2], d[3], stays,
+                    Double.parseDouble(d[4]), Double.parseDouble(d[5]), d[6], i < 6));
+        }
         model.addAttribute("destinations", destinations);
+        Map<String, Destination> byName = destinations.stream().collect(Collectors.toMap(Destination::getName, d -> d));
+        model.addAttribute("routeStops", ROUTE.stream().map(byName::get).collect(Collectors.toList()));
 
         // Live numbers for the stats strip (only real figures are shown)
         long towns = approved.stream().map(h -> h.getLocation() == null ? "" : h.getLocation().split(",")[0].trim().toLowerCase(Locale.ROOT))
@@ -114,11 +159,13 @@ public class HomeController {
         model.addAttribute("experienceCount", attractions.size());
         model.addAttribute("agentCount", agentService.getAllApprovedAgents().size());
 
-        // One experience per category for variety
+        // One experience per category - only ones we have a real photo of
         Map<String, Attraction> byCategory = new LinkedHashMap<>();
-        for (Attraction a : attractions) byCategory.putIfAbsent(a.getCategory(), a);
+        for (Attraction a : attractions) {
+            if (ATTRACTION_IMAGES.containsKey(a.getName())) byCategory.putIfAbsent(a.getCategory(), a);
+        }
         model.addAttribute("experiences", byCategory.values().stream().limit(6).collect(Collectors.toList()));
-        model.addAttribute("categoryImages", CATEGORY_IMAGES);
+        model.addAttribute("attractionImages", ATTRACTION_IMAGES);
 
         // Offers that are running right now
         List<Promotion> offers = new ArrayList<>(promotionService.getActiveCouponsForUser());
@@ -160,6 +207,12 @@ public class HomeController {
     }
 
     /** Where users land after logging in, depending on their role. */
+    /** Public privacy notice, linked from sign-up (consent) and the footer. */
+    @GetMapping("/privacy")
+    public String privacy() {
+        return "privacy";
+    }
+
     @GetMapping("/dashboard")
     public String dashboard(Authentication authentication) {
         if (hasRole(authentication, "ROLE_ADMIN")) return "redirect:/admin/dashboard";

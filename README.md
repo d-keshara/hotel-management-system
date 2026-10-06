@@ -12,7 +12,7 @@ and administrators oversee the platform.
 | **Tourist** | Search by location, price, facilities, dates and party size; book one or several rooms with a coupon or discount; **pay online by card for instant confirmation** (or bank transfer); edit/cancel bookings; see things to do near each upcoming stay; review a stay; ask a hotel a question (with priority); request and refine an itinerary from a travel agent; travel preferences for targeted offers and recommendations | PBI-01 - 08 |
 | **Hotel manager** | Register hotels (approved by admin), manage rooms, photos, pricing **and staff**, approve/decline bookings, handle refunds, reply to inquiries and reviews, add nearby attractions, run hotel offers and email coupons, export bookings | PBI-17, 18, 19, 20 |
 | **Travel agent** | Public profile with sample itineraries, recommend local experiences, send versioned itinerary proposals with attractions, performance dashboard | PBI-21, 22, 23, 24 |
-| **Administrator** | Dashboard with KPIs and charts, activity log, approve/reject hotels, safely remove hotels, verify agents, suspend/delete users, moderate reviews, platform-wide offers, CSV reports | PBI-13, 14, 15, 16 |
+| **Administrator** | Dashboard with KPIs and charts, system health (response times, errors, uptime, database), activity log, approve/reject hotels, safely remove hotels, verify agents, suspend/delete users, moderate reviews, platform-wide offers, CSV reports | PBI-13, 14, 15, 16 |
 
 Everyone gets an in-app notification centre (navbar bell) and email notifications for important events.
 
@@ -98,6 +98,9 @@ The tests run against an in-memory H2 database (`src/test/resources/application.
 - **Availability is date-based.** An approved booking blocks its room only for the nights it covers
   (check-in up to, not including, check-out). Pending requests do not block a room; approving a booking
   that overlaps another approved one is refused.
+- **No double booking, even at the same instant.** Every confirmation (card payment, manager approval, an edit
+  that stays approved) locks the room's database row before re-checking for a clash, so when several guests
+  confirm the same room at once exactly one succeeds and the others are not charged.
 - **Multi-room bookings** share a group reference; the party is spread over the rooms by capacity.
 - **Coupons** are validated against the Promotions table and can be limited to one hotel. A coupon and a
   standard discount are never combined - the better one applies.
@@ -111,8 +114,10 @@ The tests run against an in-memory H2 database (`src/test/resources/application.
 | Document | Contents |
 |---|---|
 | `docs/DESIGN_PATTERNS.md` | Strategy (discount pricing), Observer (domain events -> notifications & audit log), Template Method (photo storage): where, why, benefits, how to demo |
-| `docs/DIAGRAMS.md` | ER diagram, domain class diagram, design-pattern class diagram, booking state diagram (Mermaid) |
+| `docs/DIAGRAMS.md` | ER diagram, domain class diagram, design-pattern class diagram, booking state diagram, use case diagrams, one activity diagram per major function (Mermaid) |
 | `docs/CRUD_AND_VALIDATION.md` | CRUD matrix per module and every server-side validation rule |
+| `docs/ETHICAL_CONSIDERATIONS.md` | Data privacy, consent, fairness, accountability and accessibility measures (design document section) |
+| `docs/REQUIREMENTS_TRACEABILITY.md` | Every proposal requirement -> where it is implemented -> how it was verified (tests, end-to-end run, load test) |
 
 ## Project structure
 

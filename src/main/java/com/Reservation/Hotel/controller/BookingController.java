@@ -13,6 +13,12 @@ import org.springframework.security.core.Authentication;
 import com.Reservation.Hotel.events.BookingEvent;
 import com.Reservation.Hotel.payment.PaymentService;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -423,7 +429,12 @@ public class BookingController {
 
         bookingService.recalculatePricingForEdit(booking, room);
         saveReceiptIfPresent(booking, receiptFile);
-        bookingService.saveBooking(booking);
+        if (bookingService.saveEdit(booking) != null) {
+            // Another guest secured the room for those nights a moment ago - nothing was changed
+            redirectAttributes.addFlashAttribute("errorMessage",
+                    "That room was just booked by another guest for some of those nights - please choose another room or other dates.");
+            return "redirect:/bookings/" + id + "/edit";
+        }
 
         String msg;
         if ("REFUND_PENDING".equals(booking.getStatus())) {
@@ -532,8 +543,9 @@ public class BookingController {
             return "redirect:/bookings";
         }
 
-        // Approving reserves the room - make sure another approved booking doesn't already hold it.
-        Booking conflict = bookingService.findConflictingReservation(booking);
+        // Approving reserves the room and confirms the money as received - unless another approved booking
+        // already holds it (checked under a room lock, so two simultaneous approvals cannot both succeed).
+        Booking conflict = bookingService.approve(booking);
         if (conflict != null) {
             redirectAttributes.addFlashAttribute("errorMessage", String.format(
                     "Cannot approve: this room is already booked by %s from %s to %s. " +
@@ -542,14 +554,6 @@ public class BookingController {
             return "redirect:/bookings";
         }
 
-        // Manager confirms the money has now been received in full.
-        booking.setAmountPaid(booking.getFinalAmount());
-        booking.setBalanceDue(0.0);
-        booking.setStatus("APPROVED");
-        booking.setStatusNote(null);
-        booking.setRoomReleased(false);
-        booking.setRoomReleasedAt(null);
-        bookingService.saveBooking(booking);
         events.publishEvent(new BookingEvent(booking, BookingEvent.Type.APPROVED, authentication.getName(), null));
         redirectAttributes.addFlashAttribute("successMessage", "Booking " + booking.getDisplayReference()
                 + " approved - the guest has been sent the confirmation and receipt.");
@@ -672,10 +676,41 @@ public class BookingController {
         return null;
     }
 
+    /**
+     * Serves an uploaded payment receipt. Receipts are personal financial documents, so only the guest who made
+     * the booking, the manager of that hotel and administrators may open them (/uploads/receipts/** is blocked).
+     */
+    @GetMapping("/{id}/receipt-file")
+    public ResponseEntity<Resource> receiptFile(@PathVariable Long id, Authentication authentication) throws IOException {
+        Booking booking = bookingService.getBookingById(id);
+        if (booking == null || booking.getReceiptImagePath() == null) return ResponseEntity.notFound().build();
+        if (!canAccess(booking, authentication) && !hotelService.canManage(booking.getHotel(), authentication)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        Path folder = RECEIPT_FOLDER.toAbsolutePath().normalize();
+        Path file = folder.resolve(Paths.get(booking.getReceiptImagePath()).getFileName().toString()).normalize();
+        if (!file.startsWith(folder) || !Files.isRegularFile(file)) return ResponseEntity.notFound().build();
+
+        String type = switch (extensionOf(file.getFileName().toString())) {
+            case "pdf" -> MediaType.APPLICATION_PDF_VALUE;
+            case "png" -> MediaType.IMAGE_PNG_VALUE;
+            case "webp" -> "image/webp";
+            default -> MediaType.IMAGE_JPEG_VALUE;
+        };
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(type))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"receipt-" + booking.getId() + "."
+                        + extensionOf(file.getFileName().toString()) + "\"")
+                .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
+                .body(new FileSystemResource(file));
+    }
+
+    private static final Path RECEIPT_FOLDER = Paths.get("uploads", "receipts");
+
     private void saveReceiptIfPresent(Booking booking, MultipartFile receiptFile) throws IOException {
         if (receiptFile != null && !receiptFile.isEmpty() && receiptProblem(receiptFile) == null) {
             String fileName = UUID.randomUUID() + "." + extensionOf(receiptFile.getOriginalFilename());
-            Path uploadPath = Paths.get("uploads/receipts/");
+            Path uploadPath = RECEIPT_FOLDER;
             if (!Files.exists(uploadPath)) Files.createDirectories(uploadPath);
             Files.copy(receiptFile.getInputStream(), uploadPath.resolve(fileName), StandardCopyOption.REPLACE_EXISTING);
             booking.setReceiptImagePath("/uploads/receipts/" + fileName);

@@ -2,6 +2,7 @@ package com.Reservation.Hotel.controller;
 
 import com.Reservation.Hotel.service.ActivityLogService;
 import com.Reservation.Hotel.service.DashboardService;
+import com.Reservation.Hotel.service.SystemHealthService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,16 +21,20 @@ public class AdminDashboardController {
 
     private final DashboardService dashboardService;
     private final ActivityLogService activityLog;
+    private final SystemHealthService systemHealth;
 
-    public AdminDashboardController(DashboardService dashboardService, ActivityLogService activityLog) {
+    public AdminDashboardController(DashboardService dashboardService, ActivityLogService activityLog,
+                                    SystemHealthService systemHealth) {
         this.dashboardService = dashboardService;
         this.activityLog = activityLog;
+        this.systemHealth = systemHealth;
     }
 
     @GetMapping("/dashboard")
     public String dashboard(Model model) {
         model.addAllAttributes(dashboardService.adminStats());
         model.addAttribute("recentActivity", activityLog.recent());
+        model.addAttribute("health", systemHealth.snapshot());
         return "admin/dashboard";
     }
 

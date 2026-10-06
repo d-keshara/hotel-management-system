@@ -73,6 +73,21 @@
             <button class="btn btn-sm btn-link text-danger p-0" type="submit" th:text="${r.hidden ? 'Restore review' : 'Hide review'}">Hide</button>
         </form>
     </div>
+
+    <!-- Pager (5 reviews per page); keeps the chosen stay dates in the links -->
+    <nav th:if="${reviewPages != null and reviewPages > 1}" class="mt-3" aria-label="Review pages">
+        <ul class="pagination pagination-sm justify-content-center mb-0">
+            <li class="page-item" th:classappend="${reviewPage == 1} ? 'disabled'">
+                <a class="page-link" th:href="@{/hotels/{id}(id=${hotel.id},reviewPage=${reviewPage - 1},checkIn=${checkIn},checkOut=${checkOut},guests=${guests})} + '#reviews'">Previous</a>
+            </li>
+            <li class="page-item" th:each="p : ${#numbers.sequence(1, reviewPages)}" th:classappend="${p == reviewPage} ? 'active'">
+                <a class="page-link" th:href="@{/hotels/{id}(id=${hotel.id},reviewPage=${p},checkIn=${checkIn},checkOut=${checkOut},guests=${guests})} + '#reviews'" th:text="${p}">1</a>
+            </li>
+            <li class="page-item" th:classappend="${reviewPage == reviewPages} ? 'disabled'">
+                <a class="page-link" th:href="@{/hotels/{id}(id=${hotel.id},reviewPage=${reviewPage + 1},checkIn=${checkIn},checkOut=${checkOut},guests=${guests})} + '#reviews'">Next</a>
+            </li>
+        </ul>
+    </nav>
 </div>
 
 </body>

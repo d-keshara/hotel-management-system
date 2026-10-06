@@ -6,20 +6,29 @@ import com.Reservation.Hotel.model.Room;
 import com.Reservation.Hotel.pricing.AppliedDiscount;
 import com.Reservation.Hotel.pricing.PricingService;
 import com.Reservation.Hotel.repository.BookingRepository;
+import com.Reservation.Hotel.repository.RoomRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class BookingService {
 
     private final BookingRepository bookingRepository;
+    private final RoomRepository roomRepository;
     private final PricingService pricingService;
 
     public BookingService(BookingRepository bookingRepository,
+                          RoomRepository roomRepository,
                           PricingService pricingService) {
         this.pricingService = pricingService;
+        this.roomRepository = roomRepository;
         this.bookingRepository = bookingRepository;
     }
 
@@ -161,6 +170,59 @@ public class BookingService {
                 .filter(b -> !b.getId().equals(booking.getId()))
                 .findFirst()
                 .orElse(null);
+    }
+
+    /**
+     * Locks the rooms of these bookings until the caller's transaction ends, so the "is the room still free?"
+     * check and the confirmation that follows it cannot interleave with another guest confirming the same room.
+     * Without it, two simultaneous payments both see the room as free and both get approved.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockRooms(Collection<Booking> bookings) {
+        List<Long> roomIds = bookings.stream()
+                .map(Booking::getRoom).filter(Objects::nonNull)
+                .map(Room::getId).distinct().toList();
+        if (!roomIds.isEmpty()) roomRepository.lockAllById(roomIds);
+    }
+
+    /**
+     * Manager approval: confirms the money as received and reserves the room, unless another approved booking
+     * already holds it - checked under the room lock so two approvals cannot both win.
+     * @return the clashing booking, or null when this booking was approved
+     */
+    @Transactional
+    public Booking approve(Booking booking) {
+        lockRooms(List.of(booking));
+        Booking conflict = findConflictingReservation(booking);
+        if (conflict != null) return conflict;
+        booking.setAmountPaid(booking.getFinalAmount());
+        booking.setBalanceDue(0.0);
+        booking.setStatus("APPROVED");
+        booking.setStatusNote(null);
+        booking.setRoomReleased(false);
+        booking.setRoomReleasedAt(null);
+        bookingRepository.save(booking);
+        return null;
+    }
+
+    /**
+     * Saves a guest's edit. An edit that keeps the booking APPROVED (same price, new room or dates) reserves the
+     * new nights straight away, so the room is re-checked under its lock; on a clash nothing is saved.
+     * @return the clashing booking, or null when the edit was saved
+     */
+    @Transactional
+    public Booking saveEdit(Booking booking) {
+        if ("APPROVED".equals(booking.getStatus())) {
+            lockRooms(List.of(booking));
+            Booking conflict = findConflictingReservation(booking);
+            if (conflict != null) {
+                // Roll back; Spring also clears the request's persistence context, discarding the edited fields
+                TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+                return conflict;
+            }
+        }
+        bookingRepository.save(booking);
+        return null;
     }
 
     /** Only ever call this for bookings already in a CLOSED status - see isClosed(). */

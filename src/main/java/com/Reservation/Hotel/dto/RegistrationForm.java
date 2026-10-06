@@ -39,6 +39,12 @@ public class RegistrationForm {
     @Size(max = 100, message = "Answer is too long")
     private String securityAnswer;
 
+    // Consent: the privacy notice must be accepted; promotional emails are opt-in (unticked by default)
+    @AssertTrue(message = "Please read and accept the privacy notice to create an account")
+    private boolean acceptPrivacy;
+
+    private boolean promoAlerts;
+
     public String getUsername() { return username; }
     public void setUsername(String username) { this.username = username; }
 
@@ -65,4 +71,10 @@ public class RegistrationForm {
 
     public String getSecurityAnswer() { return securityAnswer; }
     public void setSecurityAnswer(String securityAnswer) { this.securityAnswer = securityAnswer; }
+
+    public boolean isAcceptPrivacy() { return acceptPrivacy; }
+    public void setAcceptPrivacy(boolean acceptPrivacy) { this.acceptPrivacy = acceptPrivacy; }
+
+    public boolean isPromoAlerts() { return promoAlerts; }
+    public void setPromoAlerts(boolean promoAlerts) { this.promoAlerts = promoAlerts; }
 }

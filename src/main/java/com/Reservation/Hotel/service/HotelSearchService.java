@@ -2,6 +2,7 @@ package com.Reservation.Hotel.service;
 
 import com.Reservation.Hotel.dto.HotelSearchCriteria;
 import com.Reservation.Hotel.dto.HotelSearchResult;
+import com.Reservation.Hotel.dto.RatingStats;
 import com.Reservation.Hotel.model.Hotel;
 import com.Reservation.Hotel.model.Room;
 import com.Reservation.Hotel.repository.HotelRepository;
@@ -31,6 +32,8 @@ public class HotelSearchService {
     public List<HotelSearchResult> search(HotelSearchCriteria c) {
         String kw = c.getKeyword() == null ? "" : c.getKeyword().trim().toLowerCase(Locale.ROOT);
         Set<Long> blocked = c.hasDates() ? roomService.blockedRoomIds(c.getCheckIn(), c.getCheckOut()) : Set.of();
+        Map<Long, RatingStats> ratings = ratingProvider.allHotelRatings();
+        RatingStats unrated = new RatingStats(0.0, 0);
 
         List<HotelSearchResult> results = new ArrayList<>();
         for (Hotel h : hotelRepository.findByStatus(Hotel.APPROVED)) {
@@ -54,8 +57,9 @@ public class HotelSearchService {
 
             Double from = rooms.stream().map(Room::getPrice).min(Double::compare).orElse(null);
             HotelSearchResult result = new HotelSearchResult(h, from, rooms.size(), sleeps);
-            result.setAverageRating(ratingProvider.averageRating(h.getId()));
-            result.setReviewCount(ratingProvider.reviewCount(h.getId()));
+            RatingStats rating = ratings.getOrDefault(h.getId(), unrated);
+            result.setAverageRating(rating.getAverageRating());
+            result.setReviewCount(rating.getReviewCount());
             results.add(result);
         }
 

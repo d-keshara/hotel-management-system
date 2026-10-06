@@ -29,7 +29,7 @@ give instant feedback in the browser but are never relied on.
 
 | Form | Rules |
 |---|---|
-| Registration | Username 3-30 chars, letters/numbers/`._-`, unique; valid unique email; phone format; password 8-64 chars with letters and digits, confirmed; security question from list; role cannot be ADMIN |
+| Registration | Username 3-30 chars, letters/numbers/`._-`, unique; valid unique email; phone format; password 8-64 chars with letters and digits, confirmed; security question from list; role cannot be ADMIN; privacy notice must be accepted (promotional emails opt-in) |
 | Profile / password | Valid unique email; phone format; current password checked; new password rules as above |
 | Hotel | Name 2-100; location required (max 100); description max 255; phone & email format; amenities only from the allowed list; 1-8 photos, JPG/PNG/WEBP, max 5 MB each |
 | Room | Room number required & unique within the hotel; type required; price > 0; guests 1-20; beds 1-10; bed type from list; 1-6 photos |

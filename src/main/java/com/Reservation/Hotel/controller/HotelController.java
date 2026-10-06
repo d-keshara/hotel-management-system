@@ -37,6 +37,7 @@ import java.util.stream.Collectors;
 public class HotelController {
 
     /** Amenities the manager can tick (label -> Bootstrap icon). Add new ones here. */
+    private static final int REVIEWS_PER_PAGE = 5;
     private static final Map<String, String> BASE_AMENITIES = new LinkedHashMap<>();
     static {
         BASE_AMENITIES.put("Free WiFi", "bi-wifi");
@@ -177,6 +178,7 @@ public class HotelController {
                             @RequestParam(value = "checkIn", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkIn,
                             @RequestParam(value = "checkOut", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkOut,
                             @RequestParam(value = "guests", required = false) Integer guests,
+                            @RequestParam(value = "reviewPage", defaultValue = "1") int reviewPage,
                             Authentication authentication, Model model,
                             RedirectAttributes redirectAttributes) {
         Hotel hotel = hotelService.getHotelById(id);
@@ -192,9 +194,16 @@ public class HotelController {
         model.addAttribute("managerName", userService.displayNameOf(hotel.getManagerUsername()));
         model.addAttribute("today", LocalDate.now());
 
-        // Reviews: admins also see hidden ones (to restore them); averages count visible reviews only
+        // Reviews: admins also see hidden ones (to restore them); averages count visible reviews only.
+        // The list is paginated (T-14.2) so popular hotels don't render hundreds of reviews at once.
         List<Review> visible = reviewService.visibleForHotel(id);
-        model.addAttribute("reviews", HotelService.hasRole(authentication, "ADMIN") ? reviewService.allForHotel(id) : visible);
+        List<Review> listed = HotelService.hasRole(authentication, "ADMIN") ? reviewService.allForHotel(id) : visible;
+        int reviewPages = Math.max(1, (listed.size() + REVIEWS_PER_PAGE - 1) / REVIEWS_PER_PAGE);
+        int page = Math.min(Math.max(reviewPage, 1), reviewPages);
+        int from = (page - 1) * REVIEWS_PER_PAGE;
+        model.addAttribute("reviews", listed.subList(from, Math.min(from + REVIEWS_PER_PAGE, listed.size())));
+        model.addAttribute("reviewPage", page);
+        model.addAttribute("reviewPages", reviewPages);
         model.addAttribute("distribution", reviewService.distribution(visible));
         model.addAttribute("stats", new RatingStats(ratingProvider.averageRating(id), visible.size()));
         model.addAttribute("isOwner", hotelService.isOwner(hotel, authentication));

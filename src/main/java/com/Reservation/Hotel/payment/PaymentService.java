@@ -77,7 +77,9 @@ public class PaymentService {
         String cardProblem = card.validate(YearMonth.now());
         if (cardProblem != null) return new PaymentOutcome(false, cardProblem, null);
 
-        // Don't take money for a room someone else has secured meanwhile
+        // Don't take money for a room someone else has secured meanwhile. The room lock (held until this
+        // transaction commits) makes a simultaneous payment for the same room wait, then see this one as a clash.
+        bookingService.lockRooms(bookings);
         for (Booking b : bookings) {
             Booking clash = bookingService.findConflictingReservation(b);
             if (clash != null) {

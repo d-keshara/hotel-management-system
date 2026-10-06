@@ -114,6 +114,7 @@ public class UserService {
         user.setPassword(passwordEncoder.encode(form.getPassword()));
         user.setSecurityQuestion(form.getSecurityQuestion());
         user.setSecurityAnswer(passwordEncoder.encode(normalizeAnswer(form.getSecurityAnswer())));
+        user.setPromoAlerts(form.isPromoAlerts()); // only if the user ticked the box (explicit consent)
         user.setEnabled(true);
         return userRepository.save(user);
     }

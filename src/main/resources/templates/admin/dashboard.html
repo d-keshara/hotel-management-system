@@ -57,6 +57,37 @@
         </div>
     </div>
 
+    <!-- System health (proposal: administrators monitor system performance) -->
+    <div class="luxe-card p-4 mb-4" id="system-health">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+                <h6 class="fw-bold mb-0"><i class="bi bi-activity me-1"></i> System health</h6>
+                <small class="text-muted" th:text="${'Based on the last ' + health.recentRequests + ' page requests - up for ' + health.uptime}">Based on recent requests</small>
+            </div>
+            <span class="badge rounded-pill px-3 py-2"
+                  th:classappend="${health.status == 'Healthy' ? 'text-bg-success' : (health.status == 'Down' ? 'text-bg-danger' : 'text-bg-warning')}"
+                  th:text="${health.status}">Healthy</span>
+        </div>
+        <div class="row g-3 small">
+            <div class="col-6 col-lg-2"><div class="text-muted">Avg response</div><strong class="fs-5" th:text="${health.avgMillis + ' ms'}">0 ms</strong></div>
+            <div class="col-6 col-lg-2"><div class="text-muted">95% of pages under</div><strong class="fs-5" th:text="${health.p95Millis + ' ms'}">0 ms</strong></div>
+            <div class="col-6 col-lg-2"><div class="text-muted">Server errors</div><strong class="fs-5" th:text="${health.errorRatePct + '%'}">0%</strong></div>
+            <div class="col-6 col-lg-2"><div class="text-muted">Requests served</div><strong class="fs-5" th:text="${#numbers.formatInteger(health.requestsServed, 1, 'COMMA')}">0</strong></div>
+            <div class="col-6 col-lg-2"><div class="text-muted">Database</div>
+                <strong class="fs-5" th:text="${health.databaseUp ? 'Up' : 'Down'}" th:classappend="${health.databaseUp ? 'text-success' : 'text-danger'}">Up</strong>
+                <span class="text-muted" th:if="${health.databaseUp}" th:text="${'(' + health.databaseMillis + ' ms)'}"></span></div>
+            <div class="col-6 col-lg-2"><div class="text-muted">Memory in use</div><strong class="fs-5" th:text="${health.heapUsedMb + ' MB'}">0 MB</strong>
+                <span class="text-muted" th:text="${'of ' + health.heapMaxMb}"></span></div>
+        </div>
+        <details class="small mt-3" th:unless="${#lists.isEmpty(health.slowestPages)}"><summary>Slowest pages</summary>
+            <table class="table table-sm mt-2 mb-0">
+                <thead><tr><th>Page</th><th class="text-end">Requests</th><th class="text-end">Avg time</th></tr></thead>
+                <tr th:each="p : ${health.slowestPages}"><td><code th:text="${p.page}">GET /hotels</code></td>
+                    <td class="text-end" th:text="${p.requests}">0</td><td class="text-end" th:text="${p.avgMillis + ' ms'}">0 ms</td></tr>
+            </table>
+        </details>
+    </div>
+
     <div class="row g-4 mb-4">
         <!-- Bookings per month -->
         <div class="col-lg-6">

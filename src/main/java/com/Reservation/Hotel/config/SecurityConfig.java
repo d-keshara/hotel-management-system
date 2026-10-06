@@ -33,8 +33,10 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // ---------- Public (no login needed: PBI-09 / PBI-11) ----------
                         .requestMatchers("/", "/login", "/register", "/forgot-password", "/forgot-password/**",
-                                "/error", "/css/**", "/js/**", "/images/**", "/favicon.ico").permitAll()
+                                "/privacy", "/error", "/css/**", "/js/**", "/images/**", "/favicon.ico").permitAll()
                         .requestMatchers("/uploads/hotels/**", "/uploads/rooms/**").permitAll()
+                        // Payment receipts are only served by BookingController.receiptFile (owner/manager/admin check)
+                        .requestMatchers("/uploads/receipts/**").denyAll()
 
                         // ---------- Admin ----------
                         .requestMatchers("/admin/**").hasRole("ADMIN")

@@ -110,6 +110,24 @@
                             <div class="form-text">Used to reset your password if you forget it. Answers are not case-sensitive.</div>
                         </div>
 
+                        <!-- Consent -->
+                        <div class="mb-4">
+                            <div class="form-check mb-2">
+                                <input type="checkbox" class="form-check-input" id="promoAlerts" th:field="*{promoAlerts}">
+                                <label class="form-check-label small" for="promoAlerts">
+                                    Email me deals and coupons that match my travel preferences (optional - you can turn this off any time on your profile)
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input type="checkbox" class="form-check-input" id="acceptPrivacy" th:field="*{acceptPrivacy}"
+                                       th:classappend="${#fields.hasErrors('acceptPrivacy')} ? 'is-invalid'">
+                                <label class="form-check-label small" for="acceptPrivacy">
+                                    I have read the <a th:href="@{/privacy}" target="_blank" rel="noopener">privacy notice</a> and agree to my data being used to manage my bookings <span class="text-danger">*</span>
+                                </label>
+                                <div class="invalid-feedback" th:errors="*{acceptPrivacy}"></div>
+                            </div>
+                        </div>
+
                         <button type="submit" class="btn btn-luxe-gold w-100 rounded-pill py-2">
                             <i class="bi bi-check2-circle me-1"></i> Create account
                         </button>

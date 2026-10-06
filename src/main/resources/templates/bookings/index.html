@@ -176,6 +176,8 @@
                             <i class="bi bi-credit-card"></i> Paid online &bull; <span class="font-monospace" th:text="${booking.transactionId}">TXN</span>
                         </small>
                         <small th:if="${booking.paymentMethod == 'BANK_TRANSFER'}" class="d-block text-muted"><i class="bi bi-bank"></i> Bank transfer</small>
+                        <a th:if="${booking.receiptImagePath != null}" th:href="@{/bookings/{id}/receipt-file(id=${booking.id})}"
+                           target="_blank" rel="noopener" class="small d-block"><i class="bi bi-paperclip"></i> View receipt</a>
                         <small class="text-muted d-block" th:text="'Paid: $' + ${#numbers.formatDecimal(booking.amountPaid, 1, 2)}">Paid: $0.00</small>
                         <small class="text-danger fw-bold d-block" th:if="${booking.balanceDue > 0.01}"
                                th:text="'Owes: $' + ${#numbers.formatDecimal(booking.balanceDue, 1, 2)}"></small>

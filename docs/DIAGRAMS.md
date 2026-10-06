@@ -448,3 +448,270 @@ stateDiagram-v2
     REFUND_ACCEPTED --> [*]
     APPROVED --> [*] : stay completed (guest can review)
 ```
+
+---
+
+## 5. Use case diagrams
+
+Mermaid has no UML use-case notation, so actors are drawn as rounded nodes, use cases as ovals and the
+system boundary as a box. 5.1 shows which actors take part in each major function. 5.2 - 5.5 show each
+actor's use cases, and together they cover every use case in the system.
+
+### 5.1 Overview - actors and the six major functions
+
+```mermaid
+flowchart LR
+    Visitor(["Visitor"])
+    Tourist(["Tourist"])
+    Manager(["Hotel Manager"])
+    Agent(["Travel Agent"])
+    Admin(["Administrator"])
+    subgraph SYS["Web-based Hotel Reservation System"]
+        F1(["1. Hotel Management"])
+        F2(["2. Room Management"])
+        F3(["3. Booking Management"])
+        F4(["4. Itinerary and Local Experience"])
+        F5(["5. Promotion Management"])
+        F6(["6. Inquiry and Feedback"])
+        MIN(["Minor: login, password reset, profile, notifications"])
+    end
+    Gateway[["Payment gateway"]]
+    Mail[["Email service"]]
+    Visitor --- F1 & F3 & MIN
+    Tourist --- F3 & F4 & F5 & F6 & MIN
+    F1 & F2 & F3 & F4 & F5 & F6 & MIN --- Manager
+    F4 & MIN --- Agent
+    F1 & F4 & F5 & F6 & MIN --- Admin
+    F3 -.-> Gateway
+    F3 & F5 -.-> Mail
+```
+
+### 5.2 Tourist and Visitor
+
+```mermaid
+flowchart LR
+    Visitor(["Visitor"])
+    Tourist(["Tourist"])
+    subgraph SYS["Web-based Hotel Reservation System"]
+        U1(["Search hotels by location, price, amenities, dates, guests"])
+        U2(["View hotel, rooms, reviews, agent profiles"])
+        U3(["Register, log in, reset password"])
+        U4(["Book one or more rooms"])
+        U5(["Pay online by card"])
+        U6(["Apply coupon or discount"])
+        U7(["Edit or cancel booking"])
+        U8(["View activities near a stay"])
+        U9(["Request trip from an agent and accept or ask for changes"])
+        U10(["Raise prioritised inquiry ticket"])
+        U11(["Review a completed stay"])
+        U12(["Edit profile, travel preferences, promo alerts"])
+        U13(["Notifications"])
+    end
+    Gateway[["Payment gateway"]]
+    Visitor --- U1 & U2 & U3
+    Tourist --- U1 & U2 & U4 & U7 & U8 & U9 & U10 & U11 & U12 & U13
+    U4 -. "include" .-> U1
+    U5 -. "extend" .-> U4
+    U6 -. "extend" .-> U4
+    U5 -.-> Gateway
+```
+
+### 5.3 Hotel Manager
+
+```mermaid
+flowchart LR
+    Manager(["Hotel Manager"])
+    subgraph SYS["Web-based Hotel Reservation System"]
+        M1(["Register hotel for approval"])
+        M2(["Manage hotel details, amenities, photos"])
+        M3(["Manage hotel staff"])
+        M4(["Add, edit, remove rooms"])
+        M5(["Set room price and availability"])
+        M6(["Approve or reject bookings"])
+        M7(["Cancel booking, release room, settle refund"])
+        M8(["Export bookings report"])
+        M9(["Create coupons and discounts"])
+        M10(["Email coupon to tourists"])
+        M11(["Respond to inquiries"])
+        M12(["Reply to reviews"])
+        M13(["Add nearby attractions"])
+    end
+    Mail[["Email service"]]
+    Manager --- M1 & M2 & M3 & M4 & M5 & M6 & M7 & M8 & M9 & M10 & M11 & M12 & M13
+    M6 -.-> Mail
+    M10 -.-> Mail
+```
+
+### 5.4 Travel Agent
+
+```mermaid
+flowchart LR
+    Agent(["Travel Agent"])
+    subgraph SYS["Web-based Hotel Reservation System"]
+        A1(["Maintain public profile and sample itineraries"])
+        A2(["Recommend local attractions"])
+        A3(["Receive trip requests"])
+        A4(["Send versioned itinerary proposal"])
+        A5(["Track performance and reward points"])
+    end
+    Agent --- A1 & A2 & A3 & A4 & A5
+    A4 -. "include" .-> A2
+```
+
+### 5.5 Administrator
+
+```mermaid
+flowchart LR
+    Admin(["Administrator"])
+    subgraph SYS["Web-based Hotel Reservation System"]
+        D1(["Approve or reject hotels"])
+        D2(["Remove hotels safely"])
+        D3(["Verify travel agents"])
+        D4(["Suspend, activate, delete users"])
+        D5(["Moderate reviews"])
+        D6(["Platform-wide promotions"])
+        D7(["Dashboard KPIs and charts"])
+        D8(["Monitor system health and performance"])
+        D9(["Activity log and CSV reports"])
+    end
+    Admin --- D1 & D2 & D3 & D4 & D5 & D6 & D7 & D8 & D9
+```
+
+---
+
+## 6. Activity diagrams (one per major function)
+
+Each diagram follows the real code path, including the checks that can stop the flow.
+
+### 6.1 Hotel Management - `HotelController`, `HotelService`, `StaffController`
+
+```mermaid
+flowchart TD
+    A([Manager opens Register hotel]) --> B[Enter name, location, contact, amenities, photos]
+    B --> C{"Valid? name and location set, 1-8 photos, JPG/PNG/WEBP up to 5MB"}
+    C -- No --> B
+    C -- Yes --> D[Save hotel as PENDING, owned by the manager]
+    D --> E[Activity log entry]
+    E --> F{Admin decision}
+    F -- Approve --> G[APPROVED - visible to tourists, manager notified]
+    F -- Reject with reason --> H[REJECTED - manager notified]
+    H --> I[Manager edits the hotel] --> J[Re-submitted as PENDING] --> F
+    G --> K[Manager keeps details, amenities, photos and staff up to date]
+    K --> L{Remove hotel?}
+    L -- No --> K
+    L -- Yes --> M[Open bookings cancelled, paid ones go to REFUND_PENDING]
+    M --> N[Guests notified, hotel hidden, booking history kept]
+    N --> Z([End])
+```
+
+### 6.2 Room Management - `RoomController`, `RoomService`
+
+```mermaid
+flowchart TD
+    A([Manager opens one of their hotels]) --> B{Owner of this hotel?}
+    B -- No --> X[Refused: only your own hotels] --> Z([End])
+    B -- Yes --> C{Action}
+    C -- Add or edit --> D[Room number, type, price, guests, beds, photos, available]
+    D --> E{"Valid? price above 0 and up to 100000, guests 1-20, beds 1-10, number unique in hotel"}
+    E -- No --> D
+    E -- Yes --> F[Saved - new price applies to future bookings]
+    C -- Delete --> G{Room has booking history?}
+    G -- Yes --> H[Marked unavailable instead of deleted]
+    G -- No --> I[Room and its photos deleted]
+    C -- Guest left early --> J[Release room - free again for new guests]
+    F --> Z
+    H --> Z
+    I --> Z
+    J --> Z
+```
+
+### 6.3 Booking Management - `BookingController`, `PaymentService`, `BookingService`
+
+```mermaid
+flowchart TD
+    A([Tourist searches by location, price, amenities, dates, guests]) --> B[Choose a hotel and one or more rooms]
+    B --> C{"Dates valid, at least 1 adult per room, coupon valid, rooms free those nights?"}
+    C -- No --> B
+    C -- Yes --> D[Create bookings as PENDING, priced after the best discount]
+    D --> E{Payment method}
+    E -- Card --> F[Checkout: card holder, number, expiry, CVV]
+    F --> G{Card passes Luhn, expiry and CVV checks?}
+    G -- No --> F
+    G -- Yes --> H{Lock the room - still no approved overlap?}
+    H -- Taken meanwhile --> I[Not charged - choose another room or dates] --> B
+    H -- Free --> J{Gateway charges the card}
+    J -- Declined --> F
+    J -- Approved --> K[Booking APPROVED instantly, receipt shown]
+    E -- Bank transfer --> L[Upload receipt - booking stays PENDING]
+    L --> M{Manager decision}
+    M -- Approve --> N{Lock the room - still no approved overlap?}
+    N -- Clash --> O[Approval refused] --> M
+    N -- Free --> K
+    M -- Reject --> P[REFUND_PENDING, refund paid, guest confirms]
+    K --> Q[Confirmation email and in-app notice to tourist and manager]
+    Q --> Z([End])
+    P --> Z
+```
+
+### 6.4 Itinerary and Local Experience - `AgentController`, `AgentService`, `AttractionController`
+
+```mermaid
+flowchart TD
+    A([Agent saves profile]) --> B[Status PENDING]
+    B --> C{Admin verifies}
+    C -- Needs more info --> D[Admin note sent to agent] --> A
+    C -- Approve --> E[Public profile, sample itineraries, recommended attractions]
+    E --> F[Tourist sends trip request: dates, travellers, budget, preferences]
+    F --> G{"Valid? email, start not in the past, 1-50 travellers, budget not negative"}
+    G -- No --> F
+    G -- Yes --> H[Agent sends itinerary version N with price and attractions]
+    H --> I{Tourist decision}
+    I -- Request changes with feedback --> J[RE_REQUESTED] --> H
+    I -- Reject --> K[REJECTED]
+    I -- Accept --> L[ACCEPTED - agent gets +1 job and +10 reward points]
+    L --> Z([End])
+    K --> Z
+    T([Tourist opens My bookings]) --> U[Nearby attractions shown for each upcoming stay] --> Z
+```
+
+### 6.5 Promotion Management - `PromotionController`, `PromotionService`, pricing strategies
+
+```mermaid
+flowchart TD
+    A([Manager or admin creates an offer]) --> B{Coupon or standard discount?}
+    B --> C["Title, percentage, terms, validity, hotel, plus a code for coupons"]
+    C --> D{"Own approved hotel, 1-90 percent, code 3-30 characters and unique, end after start?"}
+    D -- No --> C
+    D -- Yes --> E[Save promotion]
+    E --> F{Active?}
+    F -- Yes --> G[In-app alert to opted-in tourists whose preferred destination matches the hotel]
+    F -- No --> H
+    G --> H{Email the coupon now?}
+    H -- Yes --> I[Email code, value, terms and expiry to those tourists]
+    H -- No --> J
+    I --> J[Tourist books with a coupon and/or picks a discount]
+    J --> K[Strategy pattern: the best single discount applies, never combined]
+    K --> Z([End])
+```
+
+### 6.6 Inquiry and Feedback - `InquiryController`, `ReviewController`
+
+```mermaid
+flowchart TD
+    A([Tourist raises an inquiry ticket]) --> B[Hotel, subject, message, priority LOW / MEDIUM / HIGH]
+    B --> C{"Subject 3-150 characters, message 10-1000, valid email?"}
+    C -- No --> B
+    C -- Yes --> D[Ticket number issued, hotel manager notified]
+    D --> E{While PENDING the tourist may}
+    E -- Edit or change priority --> D
+    E -- Withdraw --> Z([End])
+    E -- Wait --> F{Manager action}
+    F -- Respond --> G[RESOLVED - tourist notified]
+    F -- Close with reason --> H[IGNORED - tourist notified]
+    G --> Z
+    H --> Z
+    R([Stay completed]) --> S{"Approved booking, own stay, not reviewed yet?"}
+    S -- No --> Z
+    S -- Yes --> T[Rating 1-5, title, comment - published on the hotel page]
+    T --> U[Manager replies, admin can hide or restore] --> Z
+```
