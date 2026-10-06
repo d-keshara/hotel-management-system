@@ -10,6 +10,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -32,14 +33,21 @@ public class PaymentService {
     private final BookingRepository bookingRepository;
     private final BookingService bookingService;
     private final ApplicationEventPublisher events;
+    private final PaymentAttemptLimiter attemptLimiter;
 
     public PaymentService(PaymentGateway gateway, PaymentRepository paymentRepository, BookingRepository bookingRepository,
-                          BookingService bookingService, ApplicationEventPublisher events) {
+                          BookingService bookingService, ApplicationEventPublisher events, PaymentAttemptLimiter attemptLimiter) {
         this.gateway = gateway;
         this.paymentRepository = paymentRepository;
         this.bookingRepository = bookingRepository;
         this.bookingService = bookingService;
         this.events = events;
+        this.attemptLimiter = attemptLimiter;
+    }
+
+    /** Failed attempts left before the checkout is locked for a while. */
+    public int attemptsLeft(String username) {
+        return attemptLimiter.attemptsLeft(username, Instant.now());
     }
 
     /** Can this guest pay this booking online right now? */
@@ -74,8 +82,17 @@ public class PaymentService {
     public PaymentOutcome pay(List<Booking> bookings, CardDetails card, String username) {
         if (bookings.isEmpty()) return new PaymentOutcome(false, "There is nothing to pay for.", null);
 
+        long wait = attemptLimiter.secondsLocked(username, Instant.now());
+        if (wait > 0) {
+            return new PaymentOutcome(false, "Too many unsuccessful payment attempts. For your security, please try again in "
+                    + ((wait + 59) / 60) + " minute" + (wait > 60 ? "s" : "") + ".", null);
+        }
+
         String cardProblem = card.validate(YearMonth.now());
-        if (cardProblem != null) return new PaymentOutcome(false, cardProblem, null);
+        if (cardProblem != null) {
+            attemptLimiter.recordFailure(username, Instant.now());
+            return new PaymentOutcome(false, cardProblem, null);
+        }
 
         // Don't take money for a room someone else has secured meanwhile. The room lock (held until this
         // transaction commits) makes a simultaneous payment for the same room wait, then see this one as a clash.
@@ -105,8 +122,10 @@ public class PaymentService {
         paymentRepository.save(payment);
 
         if (!result.approved()) {
+            attemptLimiter.recordFailure(username, Instant.now());
             return new PaymentOutcome(false, result.declineReason() + " You have not been charged.", payment);
         }
+        attemptLimiter.reset(username);
 
         List<Booking> confirmed = new ArrayList<>();
         for (Booking b : bookings) {

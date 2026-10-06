@@ -10,6 +10,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.YearMonth;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -34,6 +35,7 @@ public class PaymentController {
         }
         model.addAttribute("bookings", bookings);
         model.addAttribute("total", PaymentService.total(bookings));
+        model.addAttribute("attemptsLeft", paymentService.attemptsLeft(authentication.getName()));
         return "payments/checkout";
     }
 
@@ -49,14 +51,18 @@ public class PaymentController {
             redirectAttributes.addFlashAttribute("errorMessage", "Those bookings no longer need payment.");
             return "redirect:/bookings";
         }
-        PaymentService.PaymentOutcome outcome = paymentService.pay(bookings, new CardDetails(cardHolder, cardNumber, expiry, cvv),
-                authentication.getName());
+        CardDetails card = new CardDetails(cardHolder, cardNumber, expiry, cvv);
+        PaymentService.PaymentOutcome outcome = paymentService.pay(bookings, card, authentication.getName());
         if (!outcome.success()) {
             // Show the form again; the card number and CVV are deliberately not sent back to the page
             model.addAttribute("bookings", bookings);
             model.addAttribute("total", PaymentService.total(bookings));
             model.addAttribute("errorMessage", outcome.message());
             model.addAttribute("cardHolder", cardHolder);
+            model.addAttribute("attemptsLeft", paymentService.attemptsLeft(authentication.getName()));
+            // Highlight the field the problem belongs to (card number and CVV are never sent back)
+            CardDetails.Problem problem = card.problem(YearMonth.now());
+            if (problem != null) model.addAttribute("errorField", problem.field());
             return "payments/checkout";
         }
         return "redirect:/payments/" + outcome.payment().getTransactionId();

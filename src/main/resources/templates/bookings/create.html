@@ -3,184 +3,251 @@
 <head th:replace="~{fragments/head :: head('Reserve rooms')}">
     <title>Reserve rooms</title>
 </head>
-<body>
+<body class="page-flow">
 
 <div th:replace="~{fragments/navbar :: navbar('bookings')}"></div>
 
-<main class="app-content container my-5">
-    <div class="row justify-content-center">
-        <div class="col-lg-9">
+<main class="app-content container my-4 my-md-5">
 
-            <div class="d-flex align-items-center justify-content-between mb-4">
-                <div>
-                    <nav aria-label="breadcrumb">
-                        <ol class="breadcrumb mb-1 small">
-                            <li class="breadcrumb-item"><a th:href="@{/hotels}" class="text-decoration-none text-muted">Hotels</a></li>
-                            <li class="breadcrumb-item"><a th:href="@{/hotels/{id}(id=${hotel.id})}" class="text-decoration-none text-muted" th:text="${hotel.name}">Hotel</a></li>
-                            <li class="breadcrumb-item active" aria-current="page">Reservation</li>
-                        </ol>
-                    </nav>
-                    <h2 class="h3 fw-bold mb-0">Complete your reservation</h2>
-                    <small class="text-muted"><i class="bi bi-geo-alt-fill text-danger"></i> <span th:text="${hotel.name + ', ' + hotel.location}">Hotel</span></small>
+    <!-- HERO: hotel photo, title and the 4-step progress tracker -->
+    <section class="flow-hero mb-4" th:with="cover=${hotel.coverImage}"
+             th:style="${cover != null} ? ${'--flow-hero-img: url(&quot;' + cover + '&quot;)'} : ''">
+        <div class="flow-hero-inner">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb flow-crumbs mb-2 small">
+                    <li class="breadcrumb-item"><a th:href="@{/hotels}">Hotels</a></li>
+                    <li class="breadcrumb-item"><a th:href="@{/hotels/{id}(id=${hotel.id})}" th:text="${hotel.name}">Hotel</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Reservation</li>
+                </ol>
+            </nav>
+            <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
+                <div class="flow-rise">
+                    <span class="flow-kicker"><i class="bi bi-stars"></i> Reserve your stay</span>
+                    <h1 class="flow-title" th:text="${hotel.name}">Hotel</h1>
+                    <div class="flow-sub"><i class="bi bi-geo-alt-fill"></i> <span th:text="${hotel.location}">Location</span>, Sri Lanka</div>
                 </div>
-                <a th:href="@{/hotels/{id}(id=${hotel.id})}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+                <a th:href="@{/hotels/{id}(id=${hotel.id})}" class="btn btn-outline-light btn-sm rounded-pill px-3 flow-rise" style="--d: .15s">
                     <i class="bi bi-arrow-left me-1"></i> Back to hotel
                 </a>
             </div>
 
-            <div th:replace="~{fragments/alerts :: alerts}"></div>
+            <ol class="flow-steps mt-4" id="flowSteps" aria-label="Reservation progress">
+                <li class="is-active" data-step="1"><span class="dot"><i class="bi bi-calendar-check"></i></span><span class="lbl">Your stay</span></li>
+                <li data-step="2"><span class="dot"><i class="bi bi-door-open"></i></span><span class="lbl">Rooms</span></li>
+                <li data-step="3"><span class="dot"><i class="bi bi-ticket-perforated"></i></span><span class="lbl">Offers</span></li>
+                <li data-step="4"><span class="dot"><i class="bi bi-shield-lock"></i></span><span class="lbl">Payment</span></li>
+            </ol>
+        </div>
+    </section>
 
-            <div th:if="${#lists.isEmpty(rooms)}" class="luxe-card shadow-sm p-5 text-center">
-                <i class="bi bi-door-closed text-muted fs-1 d-block mb-3"></i>
-                <h4 class="fw-bold">No rooms available</h4>
-                <p class="text-muted">This property has no bookable rooms right now.</p>
-                <a th:href="@{/hotels}" class="btn btn-luxe-gold rounded-pill px-4 mt-2">Browse other hotels</a>
-            </div>
+    <div th:replace="~{fragments/alerts :: alerts}"></div>
 
-            <form th:unless="${#lists.isEmpty(rooms)}" th:action="@{/bookings}" method="post" enctype="multipart/form-data" id="bookingForm">
-                <input type="hidden" name="hotelId" th:value="${hotel.id}" />
+    <div th:if="${#lists.isEmpty(rooms)}" class="luxe-card p-5 text-center flow-empty">
+        <div class="flow-empty-icon"><i class="bi bi-door-closed"></i></div>
+        <h4 class="fw-bold mt-3">No rooms available</h4>
+        <p class="text-muted">This property has no bookable rooms right now.</p>
+        <a th:href="@{/hotels}" class="btn btn-luxe-gold rounded-pill px-4 mt-2">Browse other hotels</a>
+    </div>
 
-                <!-- 1. Dates & guests -->
-                <div class="luxe-card shadow-sm mb-4">
-                    <div class="luxe-card-header dark py-3 px-4"><h5 class="mb-0 text-white fw-bold"><i class="bi bi-calendar-range text-warning me-2"></i>1. Dates &amp; guests</h5></div>
-                    <div class="luxe-card-body p-4">
-                        <div class="row g-3">
-                            <div class="col-md-3">
-                                <label class="luxe-form-label" for="checkInDate">Check-in <span class="text-danger">*</span></label>
-                                <input id="checkInDate" type="date" name="checkInDate" class="form-control luxe-form-control" th:value="${checkIn}" th:min="${today}" required />
-                            </div>
-                            <div class="col-md-3">
-                                <label class="luxe-form-label" for="checkOutDate">Check-out <span class="text-danger">*</span></label>
-                                <input id="checkOutDate" type="date" name="checkOutDate" class="form-control luxe-form-control" th:value="${checkOut}" th:min="${today}" required />
-                            </div>
-                            <div class="col-md-3">
-                                <label class="luxe-form-label" for="adultsInput">Adults <span class="text-danger">*</span></label>
-                                <input id="adultsInput" type="number" name="adults" min="1" max="40" value="1" class="form-control luxe-form-control" required />
-                            </div>
-                            <div class="col-md-3">
-                                <label class="luxe-form-label" for="childrenInput">Children</label>
-                                <input id="childrenInput" type="number" name="children" min="0" max="40" value="0" class="form-control luxe-form-control" required />
+    <form th:unless="${#lists.isEmpty(rooms)}" th:action="@{/bookings}" method="post" enctype="multipart/form-data" id="bookingForm" novalidate>
+        <input type="hidden" name="hotelId" th:value="${hotel.id}" />
+
+        <div class="row g-4">
+            <!-- ============ LEFT: the four steps ============ -->
+            <div class="col-lg-8">
+
+                <!-- 1. Stay -->
+                <section class="flow-panel reveal" id="step1">
+                    <header class="flow-panel-head">
+                        <span class="flow-num">1</span>
+                        <div><h2>Your stay</h2><p>Choose your nights and who's travelling</p></div>
+                    </header>
+
+                    <div class="date-range" id="dateRange">
+                        <label class="date-cell" for="checkInDate">
+                            <span class="date-cap"><i class="bi bi-box-arrow-in-right"></i> Check-in</span>
+                            <input id="checkInDate" type="date" name="checkInDate" th:value="${checkIn}" th:min="${today}" required />
+                        </label>
+                        <div class="date-nights" aria-live="polite">
+                            <span class="moon"><i class="bi bi-moon-stars-fill"></i></span>
+                            <strong id="nightsBadge">1</strong>
+                            <small id="nightsWord">night</small>
+                        </div>
+                        <label class="date-cell" for="checkOutDate">
+                            <span class="date-cap"><i class="bi bi-box-arrow-right"></i> Check-out</span>
+                            <input id="checkOutDate" type="date" name="checkOutDate" th:value="${checkOut}" th:min="${today}" required />
+                        </label>
+                    </div>
+                    <div class="flow-field-error" id="dateError" role="alert"></div>
+
+                    <div class="row g-3 mt-1">
+                        <div class="col-sm-6">
+                            <div class="guest-stepper">
+                                <div><strong>Adults</strong><small>Age 13+</small></div>
+                                <div class="stepper">
+                                    <button type="button" class="step-btn" data-target="adultsInput" data-delta="-1" aria-label="One adult fewer"><i class="bi bi-dash-lg"></i></button>
+                                    <input id="adultsInput" type="number" name="adults" min="1" max="40" value="2" required aria-label="Adults" />
+                                    <button type="button" class="step-btn" data-target="adultsInput" data-delta="1" aria-label="One more adult"><i class="bi bi-plus-lg"></i></button>
+                                </div>
                             </div>
                         </div>
-                        <div class="d-flex justify-content-between flex-wrap gap-2 mt-3">
-                            <small class="text-muted">Changed the dates? <a href="#" id="recheckLink">Re-check availability</a> on the hotel page.</small>
-                            <small id="capacityNote" class="text-warning fw-semibold d-none"></small>
+                        <div class="col-sm-6">
+                            <div class="guest-stepper">
+                                <div><strong>Children</strong><small>Age 0-12</small></div>
+                                <div class="stepper">
+                                    <button type="button" class="step-btn" data-target="childrenInput" data-delta="-1" aria-label="One child fewer"><i class="bi bi-dash-lg"></i></button>
+                                    <input id="childrenInput" type="number" name="children" min="0" max="40" value="0" required aria-label="Children" />
+                                    <button type="button" class="step-btn" data-target="childrenInput" data-delta="1" aria-label="One more child"><i class="bi bi-plus-lg"></i></button>
+                                </div>
+                            </div>
                         </div>
                     </div>
-                </div>
+                    <div class="flow-hint mt-3" id="capacityNote" hidden></div>
+                </section>
 
                 <!-- 2. Rooms -->
-                <div class="luxe-card shadow-sm mb-4">
-                    <div class="luxe-card-header dark py-3 px-4 d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0 text-white fw-bold"><i class="bi bi-door-open text-warning me-2"></i>2. Rooms</h5>
-                        <small class="text-white-50">Pick several rooms for a family or group</small>
+                <section class="flow-panel reveal" id="step2">
+                    <header class="flow-panel-head">
+                        <span class="flow-num">2</span>
+                        <div><h2>Rooms</h2><p>Pick one, or several for a family or group</p></div>
+                        <span class="avail-chip ms-auto" id="availChip"><i class="bi bi-broadcast"></i> <span>Live availability</span></span>
+                    </header>
+
+                    <div class="room-grid">
+                        <label class="room-tile" th:each="r, st : ${rooms}"
+                               th:classappend="${freeRoomIds != null and !freeRoomIds.contains(r.id)} ? 'is-booked'"
+                               th:style="${'--i:' + st.index}">
+                            <input type="checkbox" class="room-pick" name="roomIds" th:value="${r.id}"
+                                   th:checked="${selectedRoomIds.contains(r.id) and (freeRoomIds == null or freeRoomIds.contains(r.id))}"
+                                   th:disabled="${freeRoomIds != null and !freeRoomIds.contains(r.id)}"
+                                   th:attr="data-price=${r.price},data-guests=${r.maxGuests},data-name=${r.roomType + ' · Room ' + r.roomNumber}">
+                            <span class="room-media">
+                                <img th:if="${r.coverImage != null}" th:src="@{${r.coverImage}}" alt="" loading="lazy">
+                                <span th:unless="${r.coverImage != null}" class="room-noimg"><i class="bi bi-image"></i></span>
+                                <span class="room-price">$<span th:text="${#numbers.formatDecimal(r.price, 1, 2)}">100</span><small>/night</small></span>
+                                <span class="room-check"><i class="bi bi-check-lg"></i></span>
+                                <span class="room-booked">Booked for these dates</span>
+                            </span>
+                            <span class="room-body">
+                                <strong th:text="${r.roomType}">Deluxe</strong>
+                                <span class="room-meta">
+                                    <span><i class="bi bi-hash"></i><span th:text="${r.roomNumber}">101</span></span>
+                                    <span><i class="bi bi-people"></i>Sleeps <span th:text="${r.maxGuests}">2</span></span>
+                                    <span th:if="${r.bedSummary}"><i class="bi bi-moon"></i><span th:text="${r.bedSummary}">bed</span></span>
+                                </span>
+                            </span>
+                        </label>
                     </div>
-                    <div class="luxe-card-body p-4">
-                        <div th:if="${freeRoomIds == null}" class="alert alert-info border-0 small py-2">
-                            <i class="bi bi-info-circle me-1"></i> Availability is confirmed for your dates when you submit.
-                        </div>
-                        <div class="row g-3">
-                            <div class="col-md-6" th:each="r : ${rooms}">
-                                <label class="border rounded-3 p-3 d-flex gap-3 align-items-start w-100 h-100"
-                                       th:classappend="${freeRoomIds != null and !freeRoomIds.contains(r.id)} ? 'opacity-50 bg-light'"
-                                       style="cursor: pointer;">
-                                    <input type="checkbox" class="form-check-input mt-1 room-pick" name="roomIds" th:value="${r.id}"
-                                           th:checked="${selectedRoomIds.contains(r.id)}"
-                                           th:disabled="${freeRoomIds != null and !freeRoomIds.contains(r.id)}"
-                                           th:attr="data-price=${r.price},data-guests=${r.maxGuests}">
-                                    <img th:if="${r.coverImage != null}" th:src="@{${r.coverImage}}" alt="" class="rounded" style="width:72px;height:56px;object-fit:cover;">
-                                    <span class="flex-grow-1">
-                                        <span class="d-flex justify-content-between">
-                                            <strong th:text="${r.roomType}">Deluxe</strong>
-                                            <strong>$<span th:text="${#numbers.formatDecimal(r.price, 1, 2)}">100</span></strong>
-                                        </span>
-                                        <small class="text-muted d-block">
-                                            Room <span th:text="${r.roomNumber}">101</span> &bull; sleeps <span th:text="${r.maxGuests}">2</span> &bull; <span th:text="${r.bedSummary}">bed</span>
-                                        </small>
-                                        <small th:if="${freeRoomIds != null and !freeRoomIds.contains(r.id)}" class="text-danger fw-semibold">Booked for these dates</small>
-                                    </span>
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                    <div class="flow-field-error" id="roomError" role="alert"></div>
+                </section>
 
                 <!-- 3. Offers -->
-                <div class="luxe-card shadow-sm mb-4">
-                    <div class="luxe-card-header dark py-3 px-4"><h5 class="mb-0 text-white fw-bold"><i class="bi bi-ticket-perforated text-warning me-2"></i>3. Offers <small class="text-white-50 fw-normal">(optional)</small></h5></div>
-                    <div class="luxe-card-body p-4">
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="luxe-form-label" for="promoCode">Coupon code</label>
-                                <div class="input-group">
-                                    <input id="promoCode" type="text" name="promoCode" class="form-control luxe-form-control text-uppercase" placeholder="e.g. SAVE10" maxlength="40" />
-                                    <button class="btn btn-outline-dark" type="button" id="applyCoupon">Apply</button>
+                <section class="flow-panel reveal" id="step3">
+                    <header class="flow-panel-head">
+                        <span class="flow-num">3</span>
+                        <div><h2>Offers <small class="text-muted fw-normal fs-6">(optional)</small></h2><p>The better saving is applied automatically</p></div>
+                    </header>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="ticket">
+                                <label for="promoCode" class="ticket-cap"><i class="bi bi-ticket-perforated"></i> Coupon code</label>
+                                <div class="ticket-row">
+                                    <input id="promoCode" type="text" name="promoCode" placeholder="e.g. SAVE10" maxlength="40" autocomplete="off" />
+                                    <button class="btn btn-dark btn-sm rounded-pill px-3" type="button" id="applyCoupon">Apply</button>
                                 </div>
-                                <div id="couponMsg" class="small mt-1"></div>
+                                <div id="couponMsg" class="small mt-1" aria-live="polite"></div>
                             </div>
-                            <div class="col-md-6">
-                                <label class="luxe-form-label" for="discountSelect">Standard discount</label>
-                                <select id="discountSelect" name="discountId" class="form-select luxe-form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <div class="ticket">
+                                <label for="discountSelect" class="ticket-cap"><i class="bi bi-percent"></i> Standard discount</label>
+                                <select id="discountSelect" name="discountId" class="form-select border-0 bg-transparent px-0 shadow-none fw-semibold">
                                     <option value="" data-percent="0">No standard discount</option>
                                     <option th:each="d : ${activeDiscounts}" th:value="${d.id}" th:attr="data-percent=${d.discountPercentage}"
                                             th:text="${(d.description != null ? d.description : 'Standard Discount') + ' - ' + d.discountPercentage + '% OFF'}"></option>
                                 </select>
-                                <div class="form-text">Coupons and discounts are not combined &mdash; the better one is applied.</div>
+                                <small class="text-muted">Coupons and discounts are never combined.</small>
                             </div>
                         </div>
                     </div>
-                </div>
+                </section>
 
-                <!-- 4. Payment & summary -->
-                <div class="luxe-card shadow-sm mb-4">
-                    <div class="luxe-card-header dark py-3 px-4"><h5 class="mb-0 text-white fw-bold"><i class="bi bi-receipt-cutoff text-warning me-2"></i>4. Payment</h5></div>
-                    <div class="luxe-card-body p-4">
-                        <div class="p-3 rounded-3 border border-warning-subtle bg-warning-subtle mb-4">
-                            <div class="d-flex justify-content-between small"><span>Rooms selected</span><span id="sRooms">0</span></div>
-                            <div class="d-flex justify-content-between small"><span>Nights</span><span id="sNights">0</span></div>
-                            <div class="d-flex justify-content-between small"><span>Price per night (all rooms)</span><span id="sPerNight">$0.00</span></div>
-                            <div class="d-flex justify-content-between small"><span>Subtotal</span><span id="sSubtotal">$0.00</span></div>
-                            <div class="d-flex justify-content-between small text-success"><span id="sDiscountLabel">Discount</span><span id="sDiscount">-$0.00</span></div>
-                            <hr class="my-2">
-                            <div class="d-flex justify-content-between align-items-center"><strong>Total</strong><span id="sTotal" class="fs-4 fw-bold">$0.00</span></div>
-                        </div>
-                        <label class="luxe-form-label mb-2">How would you like to pay?</label>
-                        <div class="row g-2 mb-3">
-                            <div class="col-md-6">
-                                <input type="radio" class="btn-check" name="paymentMethod" value="CARD" id="payCard" checked>
-                                <label class="btn btn-outline-dark w-100 text-start p-3 h-100" for="payCard">
-                                    <i class="bi bi-credit-card-2-front fs-4 d-block mb-1"></i>
+                <!-- 4. Payment method -->
+                <section class="flow-panel reveal" id="step4">
+                    <header class="flow-panel-head">
+                        <span class="flow-num">4</span>
+                        <div><h2>Payment</h2><p>How would you like to pay?</p></div>
+                    </header>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <input type="radio" class="btn-check" name="paymentMethod" value="CARD" id="payCard" checked>
+                            <label class="pay-option" for="payCard">
+                                <span class="pay-option-icon"><i class="bi bi-credit-card-2-front"></i></span>
+                                <span>
                                     <strong>Pay online by card</strong>
-                                    <span class="badge rounded-pill ms-1" style="background: var(--grad-sunset); color: var(--lagoon-900);">Instant confirmation</span>
-                                    <small class="d-block mt-1">Visa, Mastercard or Amex &mdash; secure checkout.</small>
-                                </label>
-                            </div>
-                            <div class="col-md-6">
-                                <input type="radio" class="btn-check" name="paymentMethod" value="BANK_TRANSFER" id="payBank">
-                                <label class="btn btn-outline-dark w-100 text-start p-3 h-100" for="payBank">
-                                    <i class="bi bi-bank fs-4 d-block mb-1"></i>
-                                    <strong>Bank transfer</strong>
-                                    <small class="d-block mt-1">Upload your bank slip; the hotel confirms it when approving.</small>
-                                </label>
-                            </div>
+                                    <span class="pay-option-tag">Instant confirmation</span>
+                                    <small>Visa, Mastercard or Amex - secure checkout.</small>
+                                </span>
+                            </label>
                         </div>
-                        <div id="bankFields" class="d-none">
-                            <label class="luxe-form-label" for="receiptFile">Payment receipt or bank slip <span class="text-muted fw-normal small">(optional)</span></label>
-                            <input type="file" id="receiptFile" name="receiptFile" class="form-control luxe-form-control" accept=".jpg,.jpeg,.png,.webp,.pdf" />
-                            <div class="form-text">JPG, PNG, WEBP or PDF up to 5 MB.</div>
+                        <div class="col-md-6">
+                            <input type="radio" class="btn-check" name="paymentMethod" value="BANK_TRANSFER" id="payBank">
+                            <label class="pay-option" for="payBank">
+                                <span class="pay-option-icon"><i class="bi bi-bank"></i></span>
+                                <span>
+                                    <strong>Bank transfer</strong>
+                                    <small>Upload your bank slip; the hotel confirms it when approving.</small>
+                                </span>
+                            </label>
                         </div>
                     </div>
-                </div>
+                    <div id="bankFields" class="flow-collapse mt-3" hidden>
+                        <label class="luxe-form-label" for="receiptFile">Payment receipt or bank slip <span class="text-muted fw-normal small">(optional)</span></label>
+                        <input type="file" id="receiptFile" name="receiptFile" class="form-control luxe-form-control" accept=".jpg,.jpeg,.png,.webp,.pdf" />
+                        <div class="form-text">JPG, PNG, WEBP or PDF up to 5 MB.</div>
+                        <div class="flow-field-error" id="fileError" role="alert"></div>
+                    </div>
+                </section>
+            </div>
 
-                <div class="d-flex justify-content-between align-items-center mb-5">
-                    <a th:href="@{/hotels/{id}(id=${hotel.id})}" class="btn btn-luxe-outline rounded-pill">Cancel</a>
-                    <button type="submit" class="btn btn-luxe-gold rounded-pill px-4" id="submitBtn">
-                        <i class="bi bi-lock-fill me-1"></i> <span id="submitLabel">Continue to secure payment</span>
-                    </button>
-                </div>
-            </form>
+            <!-- ============ RIGHT: live summary ============ -->
+            <div class="col-lg-4">
+                <aside class="flow-summary reveal reveal-right">
+                    <div class="flow-summary-head">
+                        <img th:if="${hotel.coverImage != null}" th:src="@{${hotel.coverImage}}" alt="">
+                        <div>
+                            <small>Your reservation</small>
+                            <strong th:text="${hotel.name}">Hotel</strong>
+                        </div>
+                    </div>
+                    <div class="flow-summary-body">
+                        <div class="sum-dates">
+                            <div><small>Check-in</small><strong id="sIn">-</strong></div>
+                            <i class="bi bi-arrow-right"></i>
+                            <div class="text-end"><small>Check-out</small><strong id="sOut">-</strong></div>
+                        </div>
+                        <div class="sum-guests"><i class="bi bi-people"></i> <span id="sGuests">2 adults</span></div>
+
+                        <ul class="sum-rooms" id="sRoomList"><li class="sum-empty">No room selected yet</li></ul>
+
+                        <div class="sum-line"><span><span id="sNights">0</span> night(s) &times; <span id="sPerNight">$0.00</span></span><span id="sSubtotal">$0.00</span></div>
+                        <div class="sum-line text-success" id="sDiscountRow" hidden><span id="sDiscountLabel">Discount</span><span id="sDiscount">-$0.00</span></div>
+                        <div class="sum-total"><span>Total</span><strong id="sTotal">$0.00</strong></div>
+
+                        <button type="submit" class="btn btn-luxe-gold w-100 rounded-pill py-3 mt-3 flow-submit" id="submitBtn">
+                            <i class="bi bi-lock-fill me-1"></i> <span id="submitLabel">Continue to secure payment</span>
+                        </button>
+                        <a th:href="@{/hotels/{id}(id=${hotel.id})}" class="btn btn-link w-100 text-muted small mt-1">Cancel</a>
+                        <ul class="sum-perks">
+                            <li><i class="bi bi-shield-check"></i> Room locked the moment you pay - never double-booked</li>
+                            <li><i class="bi bi-envelope-check"></i> Confirmation emailed instantly</li>
+                            <li><i class="bi bi-arrow-counterclockwise"></i> Cancel from My Bookings</li>
+                        </ul>
+                    </div>
+                </aside>
+            </div>
         </div>
-    </div>
+    </form>
 </main>
 
 <div th:replace="~{fragments/footer :: footer}"></div>
@@ -188,102 +255,253 @@
 <script th:inline="javascript">
     var HOTEL_ID = /*[[${hotel.id}]]*/ 0;
     var COUPON_URL = /*[[@{/promotions/check-coupon}]]*/ '/promotions/check-coupon';
-    var HOTEL_URL = /*[[@{/hotels/{id}(id=${hotel.id})}]]*/ '/hotels/1';
+    var AVAIL_URL = /*[[@{/bookings/new/{id}/availability(id=${hotel.id})}]]*/ '/bookings/new/1/availability';
 </script>
 <script th:inline="none">
     (function () {
         var form = document.getElementById('bookingForm');
         if (!form) return;
-        var picks = document.querySelectorAll('.room-pick');
-        var checkIn = document.getElementById('checkInDate');
-        var checkOut = document.getElementById('checkOutDate');
-        var adults = document.getElementById('adultsInput');
-        var children = document.getElementById('childrenInput');
-        var promo = document.getElementById('promoCode');
-        var discount = document.getElementById('discountSelect');
-        var couponMsg = document.getElementById('couponMsg');
-        var couponRate = 0;
-
         function $(id) { return document.getElementById(id); }
-        function money(n) { return '$' + n.toFixed(2); }
-        function num(el) { var n = parseInt(el.value, 10); return isNaN(n) || n < 0 ? 0 : n; }
+        var picks = Array.prototype.slice.call(document.querySelectorAll('.room-pick'));
+        var checkIn = $('checkInDate'), checkOut = $('checkOutDate');
+        var adults = $('adultsInput'), children = $('childrenInput');
+        var promo = $('promoCode'), discount = $('discountSelect'), couponMsg = $('couponMsg');
+        var couponRate = 0, datesValid = true, shownTotal = 0;
+        var MAX_NIGHTS = 30, DAY = 86400000;
 
+        function money(n) { return '$' + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+        function num(el) { var n = parseInt(el.value, 10); return isNaN(n) || n < 0 ? 0 : n; }
+        function parse(v) { var p = v.split('-'); return p.length === 3 ? new Date(+p[0], p[1] - 1, +p[2]) : null; }
+        function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+        function pretty(v) { var d = v && parse(v); return d ? d.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' }) : '-'; }
+        function nightsBetween() {
+            var a = parse(checkIn.value), b = parse(checkOut.value);
+            return a && b ? Math.round((b - a) / DAY) : 0;
+        }
+
+        // Count the total up/down smoothly
+        var totalFrame = 0, totalDone = 0;
+        function animateTotal(to) {
+            var el = $('sTotal'), from = shownTotal, start = null;
+            shownTotal = to;
+            cancelAnimationFrame(totalFrame);
+            clearTimeout(totalDone);
+            // Always land on the exact value, even if the tab is in the background and frames are paused
+            totalDone = setTimeout(function () { cancelAnimationFrame(totalFrame); el.textContent = money(to); }, 500);
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = money(to); return; }
+            el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+            function step(t) {
+                if (!start) start = t;
+                var k = Math.min(1, (t - start) / 450), e = 1 - Math.pow(1 - k, 3);
+                el.textContent = money(from + (to - from) * e);
+                if (k < 1) totalFrame = requestAnimationFrame(step);
+            }
+            totalFrame = requestAnimationFrame(step);
+        }
+
+        // ---------- dates ----------
+        function validateDates() {
+            var msg = '', today = parse(checkIn.min);
+            var a = parse(checkIn.value), b = parse(checkOut.value);
+            if (!a || !b) msg = 'Choose both check-in and check-out dates.';
+            else if (today && a < today) msg = 'Check-in cannot be in the past.';
+            else if (b <= a) msg = 'Check-out must be at least one night after check-in.';
+            else if (nightsBetween() > MAX_NIGHTS) msg = 'A single booking can be for at most ' + MAX_NIGHTS + ' nights.';
+            $('dateError').textContent = msg;
+            $('dateRange').classList.toggle('is-invalid', !!msg);
+            datesValid = !msg;
+            return datesValid;
+        }
+        checkIn.addEventListener('change', function () {
+            // Keep check-out after check-in: move it to the next day when needed
+            var a = parse(checkIn.value);
+            if (a) {
+                var next = new Date(a.getTime() + DAY);
+                checkOut.min = iso(next);
+                var b = parse(checkOut.value);
+                if (!b || b <= a) checkOut.value = iso(next);
+            }
+            onDatesChanged();
+        });
+        checkOut.addEventListener('change', onDatesChanged);
+
+        var availTimer, availReq = 0;
+        function onDatesChanged() {
+            var ok = validateDates();
+            recalc();
+            if (!ok) { setChip('warn', 'Fix the dates to check availability'); return; }
+            clearTimeout(availTimer);
+            availTimer = setTimeout(fetchAvailability, 250);
+        }
+        function setChip(state, text) {
+            var chip = $('availChip');
+            chip.className = 'avail-chip ms-auto is-' + state;
+            chip.innerHTML = (state === 'loading' ? '<span class="spinner-border spinner-border-sm"></span> ' : '<i class="bi bi-broadcast"></i> ')
+                + '<span></span>';
+            chip.querySelector('span:last-child').textContent = text;
+        }
+        function fetchAvailability() {
+            var id = ++availReq;
+            setChip('loading', 'Checking availability...');
+            fetch(AVAIL_URL + '?checkIn=' + checkIn.value + '&checkOut=' + checkOut.value, { headers: { 'Accept': 'application/json' } })
+                .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+                .then(function (data) {
+                    if (id !== availReq) return;
+                    if (!data.valid) { $('dateError').textContent = data.message; setChip('warn', 'Unavailable dates'); return; }
+                    var free = {};
+                    data.freeRoomIds.forEach(function (rid) { free[rid] = true; });
+                    var count = 0, lost = 0;
+                    picks.forEach(function (p) {
+                        var ok = !!free[p.value];
+                        var tile = p.closest('.room-tile');
+                        if (!ok && p.checked) lost++;
+                        p.disabled = !ok;
+                        if (!ok) p.checked = false;
+                        tile.classList.toggle('is-booked', !ok);
+                        if (ok) count++;
+                    });
+                    setChip(count ? 'ok' : 'warn', count + ' of ' + picks.length + ' rooms free');
+                    $('roomError').textContent = lost ? 'A room you picked is booked for these dates and was removed.' : '';
+                    recalc();
+                })
+                .catch(function () { if (id === availReq) setChip('warn', 'Availability will be confirmed on submit'); });
+        }
+
+        // ---------- guests ----------
+        document.querySelectorAll('.step-btn').forEach(function (b) {
+            b.addEventListener('click', function () {
+                var input = $(b.getAttribute('data-target'));
+                var v = num(input) + parseInt(b.getAttribute('data-delta'), 10);
+                v = Math.max(+input.min, Math.min(+input.max, v));
+                input.value = v;
+                input.classList.remove('pop'); void input.offsetWidth; input.classList.add('pop');
+                recalc();
+            });
+        });
+
+        // ---------- summary ----------
         function recalc() {
-            var rooms = 0, perNight = 0, sleeps = 0;
+            var rooms = [], perNight = 0, sleeps = 0;
             picks.forEach(function (p) {
+                var tile = p.closest('.room-tile');
+                tile.classList.toggle('is-selected', p.checked && !p.disabled);
                 if (p.checked && !p.disabled) {
-                    rooms++;
-                    perNight += parseFloat(p.getAttribute('data-price')) || 0;
+                    var price = parseFloat(p.getAttribute('data-price')) || 0;
+                    rooms.push({ name: p.getAttribute('data-name'), price: price });
+                    perNight += price;
                     sleeps += parseInt(p.getAttribute('data-guests'), 10) || 0;
                 }
             });
-            var nights = 0;
-            if (checkIn.value && checkOut.value) {
-                nights = Math.round((new Date(checkOut.value) - new Date(checkIn.value)) / 86400000);
-                if (nights < 0) nights = 0;
-            }
+            var nights = datesValid ? Math.max(0, nightsBetween()) : 0;
+            $('nightsBadge').textContent = nights;
+            $('nightsWord').textContent = nights === 1 ? 'night' : 'nights';
+
             var opt = discount.options[discount.selectedIndex];
             var dRate = (parseFloat(opt.getAttribute('data-percent')) || 0) / 100;
             var rate = Math.max(couponRate, dRate);
-            var subtotal = perNight * nights;
-            $('sRooms').textContent = rooms;
+            var subtotal = perNight * nights, saving = subtotal * rate;
+
+            $('sIn').textContent = pretty(checkIn.value);
+            $('sOut').textContent = pretty(checkOut.value);
+            var a = num(adults), c = num(children);
+            $('sGuests').textContent = a + (a === 1 ? ' adult' : ' adults') + (c ? ', ' + c + (c === 1 ? ' child' : ' children') : '');
+            var list = $('sRoomList');
+            list.innerHTML = '';
+            if (!rooms.length) list.innerHTML = '<li class="sum-empty">No room selected yet</li>';
+            rooms.forEach(function (r) {
+                var li = document.createElement('li');
+                var name = document.createElement('span'); name.textContent = r.name;
+                var price = document.createElement('span'); price.textContent = money(r.price);
+                li.appendChild(name); li.appendChild(price);
+                list.appendChild(li);
+            });
             $('sNights').textContent = nights;
             $('sPerNight').textContent = money(perNight);
             $('sSubtotal').textContent = money(subtotal);
-            $('sDiscount').textContent = '-' + money(subtotal * rate);
-            $('sDiscountLabel').textContent = rate > 0
-                ? (dRate > couponRate ? 'Standard discount (' : 'Coupon (') + Math.round(rate * 100) + '%)'
-                : 'Discount';
-            $('sTotal').textContent = money(subtotal - subtotal * rate);
-            $('submitBtn').disabled = rooms === 0;
+            $('sDiscountRow').hidden = !(rate > 0 && subtotal > 0);
+            $('sDiscount').textContent = '-' + money(saving);
+            $('sDiscountLabel').textContent = (dRate > couponRate ? 'Standard discount (' : 'Coupon (') + Math.round(rate * 100) + '%)';
+            var total = subtotal - saving;
+            if (Math.abs(total - shownTotal) > 0.001) animateTotal(total); else $('sTotal').textContent = money(total);
 
-            var guests = num(adults) + num(children);
-            var note = $('capacityNote');
-            if (rooms > 0 && guests > sleeps) {
-                note.textContent = guests + ' guests but the selected rooms sleep ' + sleeps + ' - consider adding a room.';
-                note.classList.remove('d-none');
-            } else if (rooms > num(adults)) {
-                note.textContent = 'Each room needs at least one adult.';
-                note.classList.remove('d-none');
-            } else {
-                note.classList.add('d-none');
-            }
+            // Capacity rules (the server enforces the same ones)
+            var guests = a + c, note = $('capacityNote'), msg = '';
+            if (rooms.length && rooms.length > a) msg = 'Each room needs at least one adult - add an adult or remove a room.';
+            else if (rooms.length && guests > sleeps) msg = guests + ' guests, but the selected rooms sleep ' + sleeps + '. Consider adding a room.';
+            note.textContent = msg;
+            note.hidden = !msg;
+
+            // Progress tracker
+            var stayOk = datesValid && a >= 1, roomsOk = rooms.length > 0;
+            var active = !stayOk ? 1 : !roomsOk ? 2 : (rate > 0 ? 4 : 3);
+            document.querySelectorAll('#flowSteps li').forEach(function (li, i) {
+                li.classList.toggle('is-done', i + 1 < active);
+                li.classList.toggle('is-active', i + 1 === active);
+            });
+            $('submitBtn').disabled = !rooms.length || !datesValid || rooms.length > a;
         }
 
+        // ---------- coupon ----------
         function checkCoupon() {
-            var code = promo.value.trim();
+            var code = promo.value.trim().toUpperCase();
+            promo.value = code;
             if (!code) { couponRate = 0; couponMsg.textContent = ''; recalc(); return; }
+            if (!/^[A-Z0-9_-]{3,40}$/.test(code)) {
+                couponRate = 0; couponMsg.textContent = 'Coupon codes use letters and numbers only.';
+                couponMsg.className = 'small mt-1 text-danger'; recalc(); return;
+            }
+            couponMsg.textContent = 'Checking...'; couponMsg.className = 'small mt-1 text-muted';
             fetch(COUPON_URL + '?code=' + encodeURIComponent(code) + '&hotelId=' + HOTEL_ID)
                 .then(function (r) { return r.json(); })
                 .then(function (data) {
                     couponRate = data.valid ? data.percent / 100 : 0;
                     couponMsg.textContent = data.message;
-                    couponMsg.className = 'small mt-1 ' + (data.valid ? 'text-success' : 'text-danger');
+                    couponMsg.className = 'small mt-1 ' + (data.valid ? 'text-success fw-semibold' : 'text-danger');
+                    promo.closest('.ticket').classList.toggle('is-applied', !!data.valid);
                     recalc();
                 })
                 .catch(function () { couponMsg.textContent = 'Could not check the coupon right now.'; });
         }
-
         $('applyCoupon').addEventListener('click', checkCoupon);
+        promo.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); checkCoupon(); } });
         promo.addEventListener('change', checkCoupon);
-        $('recheckLink').addEventListener('click', function (e) {
-            e.preventDefault();
-            var q = (checkIn.value && checkOut.value) ? '?checkIn=' + checkIn.value + '&checkOut=' + checkOut.value
-                + '&guests=' + (num(adults) + num(children)) : '';
-            window.location = HOTEL_URL + q + '#rooms';
-        });
-        [checkIn, checkOut, adults, children, discount].forEach(function (el) {
-            el.addEventListener('input', recalc);
-            el.addEventListener('change', recalc);
-        });
-        picks.forEach(function (p) { p.addEventListener('change', recalc); });
+
+        // ---------- payment method ----------
         document.querySelectorAll('input[name="paymentMethod"]').forEach(function (r) {
             r.addEventListener('change', function () {
-                var bank = document.getElementById('payBank').checked;
-                document.getElementById('bankFields').classList.toggle('d-none', !bank);
-                document.getElementById('submitLabel').textContent = bank ? 'Submit booking request' : 'Continue to secure payment';
+                var bank = $('payBank').checked;
+                $('bankFields').hidden = !bank;
+                $('submitLabel').textContent = bank ? 'Submit booking request' : 'Continue to secure payment';
             });
         });
+        $('receiptFile').addEventListener('change', function () {
+            var f = this.files[0], err = '';
+            if (f && !/\.(jpe?g|png|webp|pdf)$/i.test(f.name)) err = 'Receipts must be a JPG, PNG, WEBP or PDF file.';
+            else if (f && f.size > 5 * 1024 * 1024) err = 'That file is larger than 5 MB.';
+            $('fileError').textContent = err;
+            if (err) this.value = '';
+        });
+
+        [adults, children].forEach(function (el) { el.addEventListener('input', recalc); });
+        discount.addEventListener('change', recalc);
+        picks.forEach(function (p) { p.addEventListener('change', function () { $('roomError').textContent = ''; recalc(); }); });
+
+        form.addEventListener('submit', function (e) {
+            var anyRoom = picks.some(function (p) { return p.checked && !p.disabled; });
+            if (!validateDates() || !anyRoom) {
+                e.preventDefault();
+                if (!anyRoom) $('roomError').textContent = 'Please choose at least one room.';
+                var bad = !datesValid ? $('step1') : $('step2');
+                bad.classList.remove('shake'); void bad.offsetWidth; bad.classList.add('shake');
+                bad.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
+            var btn = $('submitBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Reserving your rooms...';
+        });
+
+        if (validateDates()) fetchAvailability(); else setChip('warn', 'Fix the dates to check availability');
         recalc();
     })();
 </script>

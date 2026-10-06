@@ -50,7 +50,7 @@ Nuwara Eliya, Arugam Bay) with rooms and photos are created for the `manager` ac
 to start with an empty catalogue.
 
 **Online payments** use a built-in demo gateway - no real money moves. Pay with `4242 4242 4242 4242`, any
-future expiry and any CVV; `4000 0000 0000 0002` simulates a declined card. Only the card brand and last four
+future expiry and any CVV (the checkout has one-tap test-card buttons). Declines can be simulated with `4000 0000 0000 0002` (declined), `4000 0000 0000 9995` (insufficient funds), `4000 0000 0000 0127` (wrong CVV), `4000 0000 0000 0069` (expired) and `4000 0000 0000 0119` (bank error). After 5 failed attempts in 15 minutes the checkout pauses for that user (fraud protection). Only the card brand and last four
 digits are stored. Coupons `SAVE10` (10%) and `WELCOME20` (20%) and a set of well-known
 Sri Lankan attractions are also seeded. Hotels that existed before hotel ownership was introduced are assigned
 to the `manager` account.

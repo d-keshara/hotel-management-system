@@ -29,7 +29,9 @@ import java.io.IOException;
 import java.nio.file.*;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -178,6 +180,10 @@ public class BookingController {
             wanted.retainAll(valid);
         }
 
+        // Sensible defaults so the page never opens with a zero-night stay: tonight -> tomorrow
+        if (checkIn == null || checkIn.isBefore(LocalDate.now())) checkIn = LocalDate.now();
+        if (checkOut == null || !checkOut.isAfter(checkIn)) checkOut = checkIn.plusDays(1);
+
         model.addAttribute("hotel", hotel);
         model.addAttribute("rooms", rooms);
         model.addAttribute("selectedRoomIds", wanted);
@@ -189,6 +195,30 @@ public class BookingController {
         }
         model.addAttribute("activeDiscounts", promotionService.getActiveDiscountsForHotel(hotelId));
         return "bookings/create";
+    }
+
+    /**
+     * Live availability for the booking page: which of the hotel's rooms are free for the chosen nights.
+     * Called whenever the guest changes the dates, so booked rooms are greyed out before they submit.
+     */
+    @GetMapping("/new/{hotelId}/availability")
+    @ResponseBody
+    public Map<String, Object> availability(@PathVariable Long hotelId,
+                                            @RequestParam("checkIn") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkIn,
+                                            @RequestParam("checkOut") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkOut) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        Hotel hotel = hotelService.getHotelById(hotelId);
+        String problem = hotel == null || !hotel.isApproved() ? "This hotel is not open for reservations."
+                : checkIn.isBefore(LocalDate.now()) ? "Check-in cannot be in the past."
+                : !checkOut.isAfter(checkIn) ? "Check-out must be at least one night after check-in."
+                : checkIn.isAfter(LocalDate.now().plusYears(1)) ? "Bookings open up to one year ahead."
+                : java.time.temporal.ChronoUnit.DAYS.between(checkIn, checkOut) > 30 ? "A single booking can be for at most 30 nights."
+                : null;
+        result.put("valid", problem == null);
+        result.put("message", problem);
+        result.put("nights", problem == null ? java.time.temporal.ChronoUnit.DAYS.between(checkIn, checkOut) : 0);
+        result.put("freeRoomIds", problem == null ? roomService.freeRoomIds(hotelId, checkIn, checkOut) : List.of());
+        return result;
     }
 
     /**
@@ -215,9 +245,13 @@ public class BookingController {
             redirectAttributes.addFlashAttribute("errorMessage", "That hotel is not open for reservations.");
             return "redirect:/hotels";
         }
-        String back = "redirect:/bookings/new/" + hotelId;
-
         List<Long> ids = roomIds == null ? List.of() : roomIds.stream().distinct().collect(Collectors.toList());
+        // On a validation error, send the guest back with their rooms and dates still filled in
+        StringBuilder backUrl = new StringBuilder("redirect:/bookings/new/" + hotelId + "?");
+        ids.forEach(id -> backUrl.append("roomIds=").append(id).append('&'));
+        if (checkInDate != null) backUrl.append("checkIn=").append(checkInDate).append('&');
+        if (checkOutDate != null) backUrl.append("checkOut=").append(checkOutDate);
+        String back = backUrl.toString();
         if (ids.isEmpty()) {
             redirectAttributes.addFlashAttribute("errorMessage", "Please choose at least one room.");
             return back;
@@ -236,6 +270,14 @@ public class BookingController {
         }
         if (checkInDate.isBefore(LocalDate.now())) {
             redirectAttributes.addFlashAttribute("errorMessage", "Check-in date cannot be in the past.");
+            return back;
+        }
+        if (checkInDate.isAfter(LocalDate.now().plusYears(1))) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Bookings open up to one year ahead.");
+            return back;
+        }
+        if (java.time.temporal.ChronoUnit.DAYS.between(checkInDate, checkOutDate) > 30) {
+            redirectAttributes.addFlashAttribute("errorMessage", "A single booking can be for at most 30 nights.");
             return back;
         }
         if (adults < 1 || children < 0 || adults > 40 || children > 40) {

@@ -23,6 +23,7 @@ Each phase compiles and runs on its own. The status column is updated as phases 
 | 13 | Full proposal fit: online payment, hotel staff, travel preferences, activities on bookings, data protection | Proposal gaps | Done |
 | 14 | Final proposal audit: no double booking, system-performance monitoring, faster search, use case & activity diagrams, traceability | Proposal admin role + NFR performance/reliability; spec design document | Done |
 | 15 | Finalisation: paginated hotel reviews, consent at sign-up, privacy notice, private payment receipts, ethical considerations | PBI-11 (T-14.2), NFR security, spec design document | Done |
+| 16 | Booking & checkout redesign, stronger card validation, UI bug fixes | PBI-02, PBI-06, NFR usability & security | Done |
 
 ## Phase 1 – User accounts & authentication
 - `AppUser` entity stored in MySQL (BCrypt passwords, role, enabled flag, security question).
@@ -135,3 +136,20 @@ Last pass over the proposal, the Agile backlog task lists and the design-documen
 4. **Private payment receipts** - receipts were served as static files to any logged-in user with the link.
    They are now served by `/bookings/{id}/receipt-file`, which only allows the guest, that hotel's manager and
    admins; the direct `/uploads/receipts/` path is blocked. Managers get a "View receipt" link on the bookings list.
+
+## Phase 16 - Booking & checkout redesign
+1. **Reservation page** - photo hero with a live 4-step progress tracker, date range with a nights counter,
+   +/- guest steppers, photo room tiles, live availability (`/bookings/new/{hotelId}/availability`) that greys out
+   rooms booked for the chosen nights, and a sticky summary with an animated total.
+   Bugs fixed: the page could open or be submitted with check-out on the same day as check-in (now defaults to
+   tonight -> tomorrow, check-out follows check-in, inline error, button disabled); a failed submission lost the
+   guest's rooms and dates; stays over 30 nights or more than a year ahead are refused.
+2. **Checkout** - 3D card preview that flips to show the CVV and takes the card brand's colours, accepted-brand
+   highlighting, one-tap demo cards, processing overlay. Validation as you type and on the server
+   (`CardDetails.problem`): name without digits or double spaces, digits-only numbers, exact length per brand
+   (Visa 13/16/19, Mastercard 16, Amex 15), Luhn, repeated-digit numbers refused, MM/YY or MM/YYYY expiry,
+   brand-specific CVV; the field at fault is highlighted after a server-side error. `PaymentAttemptLimiter` pauses
+   checkout after 5 failed attempts in 15 minutes. More demo decline cards and a card limit in the gateway.
+3. **Other fixes** - the hotels page showed the internal role tag (`[ROLE_ADMIN]`); it now shows the user's name
+   and "Administrator"/"Hotel manager"/... Admin dashboard: plurals ("1 tourist", "2 hotels to approve") and the
+   missing "MB" on the memory figure.

@@ -25,7 +25,7 @@
         <div class="col-6 col-lg-3">
             <div class="kpi-stat-card"><div class="kpi-icon-box kpi-blue"><i class="bi bi-people"></i></div>
                 <div><small class="text-muted">Registered users</small><h4 class="fw-bold mb-0" th:text="${userCount}">0</h4>
-                    <small class="text-muted" th:text="${tourists + ' tourists, ' + managers + ' managers, ' + agents + ' agents'}"></small></div></div>
+                    <small class="text-muted" th:text="${tourists + (tourists == 1 ? ' tourist, ' : ' tourists, ') + managers + (managers == 1 ? ' manager, ' : ' managers, ') + agents + (agents == 1 ? ' agent' : ' agents')}"></small></div></div>
         </div>
         <div class="col-6 col-lg-3">
             <div class="kpi-stat-card"><div class="kpi-icon-box kpi-gold"><i class="bi bi-building-check"></i></div>
@@ -49,11 +49,11 @@
         <div class="d-flex flex-wrap gap-2 align-items-center">
             <strong class="small me-2"><i class="bi bi-flag-fill text-danger"></i> Needs attention</strong>
             <a th:href="@{/hotels(status='PENDING')}" class="btn btn-sm rounded-pill" th:classappend="${hotelsPending > 0 ? 'btn-warning' : 'btn-light'}">
-                <span th:text="${hotelsPending}">0</span> hotel(s) to approve</a>
+                <span th:text="${hotelsPending + (hotelsPending == 1 ? ' hotel' : ' hotels')}">0 hotels</span> to approve</a>
             <a th:href="@{/agents/admin/manage}" class="btn btn-sm rounded-pill" th:classappend="${agentsPending > 0 ? 'btn-warning' : 'btn-light'}">
-                <span th:text="${agentsPending}">0</span> agent(s) to verify</a>
-            <a th:href="@{/inquiries}" class="btn btn-sm rounded-pill btn-light"><span th:text="${inquiriesPending}">0</span> open inquiries (all hotels)</a>
-            <a th:href="@{/bookings}" class="btn btn-sm rounded-pill btn-light"><span th:text="${refundsPending}">0</span> refund(s) pending</a>
+                <span th:text="${agentsPending + (agentsPending == 1 ? ' agent' : ' agents')}">0 agents</span> to verify</a>
+            <a th:href="@{/inquiries}" class="btn btn-sm rounded-pill btn-light"><span th:text="${inquiriesPending + (inquiriesPending == 1 ? ' open inquiry' : ' open inquiries')}">0 open inquiries</span> (all hotels)</a>
+            <a th:href="@{/bookings}" class="btn btn-sm rounded-pill btn-light"><span th:text="${refundsPending + (refundsPending == 1 ? ' refund' : ' refunds')}">0 refunds</span> pending</a>
         </div>
     </div>
 
@@ -77,7 +77,7 @@
                 <strong class="fs-5" th:text="${health.databaseUp ? 'Up' : 'Down'}" th:classappend="${health.databaseUp ? 'text-success' : 'text-danger'}">Up</strong>
                 <span class="text-muted" th:if="${health.databaseUp}" th:text="${'(' + health.databaseMillis + ' ms)'}"></span></div>
             <div class="col-6 col-lg-2"><div class="text-muted">Memory in use</div><strong class="fs-5" th:text="${health.heapUsedMb + ' MB'}">0 MB</strong>
-                <span class="text-muted" th:text="${'of ' + health.heapMaxMb}"></span></div>
+                <span class="text-muted" th:text="${'of ' + health.heapMaxMb + ' MB'}"></span></div>
         </div>
         <details class="small mt-3" th:unless="${#lists.isEmpty(health.slowestPages)}"><summary>Slowest pages</summary>
             <table class="table table-sm mt-2 mb-0">

@@ -159,6 +159,111 @@ class WebFlowIntegrationTest {
         assertTrue(roomService.isRoomFree(room.getId(), in, out, null), "pending requests do not block the room");
     }
 
+    // ---------------- booking page: live availability, default dates, no internal role names ----------------
+
+    @Test
+    void bookingPageDefaultsToOneNightAndReportsLiveAvailability() throws Exception {
+        Hotel hotel = new Hotel("Live Avail Hotel", "Kandy", Hotel.APPROVED, "test", "Free WiFi");
+        hotel.setManagerUsername("manager");
+        hotelRepository.save(hotel);
+        Room free = roomRepository.save(new Room("A1", "Deluxe", 80.0, true, hotel));
+        Room taken = roomRepository.save(new Room("A2", "Suite", 150.0, true, hotel));
+        LocalDate in = LocalDate.now().plusDays(20), out = in.plusDays(2);
+        Booking b = new Booking();
+        b.setHotel(hotel);
+        b.setRoom(taken);
+        b.setUsername("someone");
+        b.setCheckInDate(in);
+        b.setCheckOutDate(out);
+        b.setStatus("APPROVED");
+        bookingRepository.save(b);
+
+        var tourist = user("user").roles("USER");
+        // No dates in the link -> tonight to tomorrow, never a zero-night stay
+        mvc.perform(get("/bookings/new/" + hotel.getId()).with(tourist)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("value=\"" + LocalDate.now() + "\"")))
+                .andExpect(content().string(containsString("value=\"" + LocalDate.now().plusDays(1) + "\"")));
+
+        String base = "/bookings/new/" + hotel.getId() + "/availability";
+        mvc.perform(get(base).with(tourist).param("checkIn", in.toString()).param("checkOut", out.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(true))
+                .andExpect(jsonPath("$.nights").value(2))
+                .andExpect(jsonPath("$.freeRoomIds", org.hamcrest.Matchers.contains(free.getId().intValue())));
+        mvc.perform(get(base).with(tourist).param("checkIn", in.toString()).param("checkOut", in.toString()))
+                .andExpect(jsonPath("$.valid").value(false))
+                .andExpect(jsonPath("$.message", containsString("one night")));
+        mvc.perform(get(base).with(tourist).param("checkIn", in.toString()).param("checkOut", in.plusDays(31).toString()))
+                .andExpect(jsonPath("$.message", containsString("30 nights")));
+    }
+
+    @Test
+    void bookingErrorsKeepTheGuestsChoices() throws Exception {
+        Hotel hotel = new Hotel("Keep State Inn", "Galle", Hotel.APPROVED, "test", "Free WiFi");
+        hotel.setManagerUsername("manager");
+        hotelRepository.save(hotel);
+        Room room = roomRepository.save(new Room("K1", "Deluxe", 80.0, true, hotel));
+        LocalDate in = LocalDate.now().plusDays(3);
+        mvc.perform(post("/bookings").with(csrf()).with(user("user").roles("USER"))
+                        .param("hotelId", hotel.getId().toString()).param("roomIds", room.getId().toString())
+                        .param("checkInDate", in.toString()).param("checkOutDate", in.plusDays(40).toString())
+                        .param("adults", "1").param("children", "0").param("paymentMethod", "CARD"))
+                .andExpect(redirectedUrl("/bookings/new/" + hotel.getId() + "?roomIds=" + room.getId() + "&checkIn=" + in + "&checkOut=" + in.plusDays(40)))
+                .andExpect(flash().attribute("errorMessage", containsString("30 nights")));
+    }
+
+    @Test
+    void checkoutHighlightsTheBadFieldAndLocksAfterRepeatedFailures() throws Exception {
+        Hotel hotel = new Hotel("Checkout Lodge", "Ella", Hotel.APPROVED, "test", "Free WiFi");
+        hotel.setManagerUsername("manager");
+        hotelRepository.save(hotel);
+        Room room = roomRepository.save(new Room("C1", "Deluxe", 100.0, true, hotel));
+        Booking b = new Booking();
+        b.setHotel(hotel);
+        b.setRoom(room);
+        b.setUsername("payer");
+        b.setCheckInDate(LocalDate.now().plusDays(4));
+        b.setCheckOutDate(LocalDate.now().plusDays(5));
+        b.setStatus("PENDING");
+        b.setFinalAmount(100.0);
+        bookingRepository.save(b);
+        var payer = user("payer").roles("USER");
+
+        mvc.perform(get("/payments/checkout").with(payer).param("bookingIds", b.getId().toString()))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("$100.00")));
+
+        // Invalid number: the card number field is marked, the name is kept, the number is never echoed back
+        mvc.perform(post("/payments/checkout").with(csrf()).with(payer).param("bookingIds", b.getId().toString())
+                        .param("cardHolder", "Pat Payer").param("cardNumber", "4242 4242 4242 4241")
+                        .param("expiry", "12/30").param("cvv", "123"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("not valid")))
+                .andExpect(content().string(org.hamcrest.Matchers.matchesPattern("(?s).*id=\"cardNumber\"[^>]*is-invalid.*")))
+                .andExpect(content().string(containsString("value=\"Pat Payer\"")))
+                .andExpect(content().string(not(containsString("4242424242424241"))));
+
+        // Four more failures (declines count too) -> locked, even with a good card
+        for (int i = 0; i < 4; i++) {
+            mvc.perform(post("/payments/checkout").with(csrf()).with(payer).param("bookingIds", b.getId().toString())
+                    .param("cardHolder", "Pat Payer").param("cardNumber", "4000000000000002")
+                    .param("expiry", "12/30").param("cvv", "123"));
+        }
+        mvc.perform(post("/payments/checkout").with(csrf()).with(payer).param("bookingIds", b.getId().toString())
+                        .param("cardHolder", "Pat Payer").param("cardNumber", "4242424242424242")
+                        .param("expiry", "12/30").param("cvv", "123"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Too many unsuccessful payment attempts")));
+        assertEquals("PENDING", bookingRepository.findById(b.getId()).orElseThrow().getStatus(), "not charged while locked");
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles = "ADMIN")
+    void hotelDirectoryShowsFriendlyRoleNotInternalTag() throws Exception {
+        mvc.perform(get("/hotels")).andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("ROLE_"))))
+                .andExpect(content().string(containsString("Administrator")));
+    }
+
     // ---------------- payment receipts are private ----------------
 
     @Test

@@ -37,9 +37,9 @@
             <div class="col-lg-4 d-none d-lg-block text-end" sec:authorize="isAuthenticated()">
                 <div class="p-3 rounded-4" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); display: inline-block; text-align: left; min-width: 220px;">
                     <small class="text-warning text-uppercase fw-bold" style="font-size: 0.7rem; letter-spacing: 0.08em;">Welcome Back</small>
-                    <h5 class="text-white fw-bold mb-1" sec:authentication="name">User</h5>
+                    <h5 class="text-white fw-bold mb-1" th:text="${currentUser != null ? currentUser.fullName : #authentication.name}">User</h5>
                     <div class="small text-white-50">
-                        Access Tier: <span class="badge bg-light text-dark fw-bold" sec:authentication="principal.authorities">ROLE</span>
+                        Signed in as <span class="badge bg-warning text-dark fw-bold" th:text="${currentUser != null ? currentUser.roleLabel : ''}">Tourist</span>
                     </div>
                 </div>
             </div>

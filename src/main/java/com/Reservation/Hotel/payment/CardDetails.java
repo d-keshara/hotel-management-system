@@ -29,11 +29,22 @@ public class CardDetails {
         return number.length() >= 4 ? number.substring(number.length() - 4) : number;
     }
 
+    /** Which form field a problem belongs to, so the checkout page can highlight it. */
+    public record Problem(String field, String message) {}
+
     /** Visa, Mastercard or American Express from the card number prefix, otherwise null. */
     public String brand() {
         if (number.matches("^4\\d{12}(\\d{3}){0,2}$")) return "Visa";
         if (number.matches("^(5[1-5]\\d{14}|2(22[1-9]|2[3-9]\\d|[3-6]\\d\\d|7[01]\\d|720)\\d{12})$")) return "Mastercard";
         if (number.matches("^3[47]\\d{13}$")) return "Amex";
+        return null;
+    }
+
+    /** Brand from the leading digits only (used to give a precise length message). */
+    static String brandFromPrefix(String digits) {
+        if (digits.matches("^4\\d*")) return "Visa";
+        if (digits.matches("^(5[1-5]|2(22[1-9]|2[3-9]\\d|[3-6]\\d\\d|7[01]\\d|720))\\d*")) return "Mastercard";
+        if (digits.matches("^3[47]\\d*")) return "Amex";
         return null;
     }
 
@@ -54,7 +65,7 @@ public class CardDetails {
         return sum % 10 == 0;
     }
 
-    /** The month the card expires, or null when the MM/YY text is not valid. */
+    /** The month the card expires, or null when the MM/YY (or MM/YYYY) text is not valid. */
     public YearMonth expiryMonth() {
         if (!expiry.matches("^(0[1-9]|1[0-2])\\s*/\\s*(\\d{2}|\\d{4})$")) return null;
         String[] parts = expiry.split("/");
@@ -66,16 +77,48 @@ public class CardDetails {
 
     /** @return a message for the first problem found, or null when the card details look valid */
     public String validate(YearMonth now) {
-        if (!holder.matches("^[\\p{L} .'-]{2,60}$")) return "Enter the name exactly as it appears on the card.";
-        if (!passesLuhn()) return "That card number is not valid - please check it.";
+        Problem p = problem(now);
+        return p == null ? null : p.message();
+    }
+
+    /** Field-by-field checks, in the order the fields appear on the page. */
+    public Problem problem(YearMonth now) {
+        // Name on card
+        if (holder.isEmpty()) return new Problem("cardHolder", "Enter the name exactly as it appears on the card.");
+        if (holder.matches(".*\\d.*")) return new Problem("cardHolder", "The name on the card cannot contain numbers.");
+        if (!holder.matches("^[\\p{L} .'-]{2,60}$") || !holder.matches(".*\\p{L}.*\\p{L}.*"))
+            return new Problem("cardHolder", "Enter the name exactly as it appears on the card.");
+        if (holder.contains("  ")) return new Problem("cardHolder", "Remove the extra spaces from the name on the card.");
+
+        // Card number
+        if (number.isEmpty()) return new Problem("cardNumber", "Enter your card number.");
+        if (!number.matches("^\\d+$")) return new Problem("cardNumber", "The card number can only contain digits.");
+        String prefixBrand = brandFromPrefix(number);
+        if (prefixBrand == null) return new Problem("cardNumber", "We accept Visa, Mastercard and American Express.");
+        if (number.chars().distinct().count() == 1) return new Problem("cardNumber", "That card number is not valid - please check it.");
+        String lengthRule = switch (prefixBrand) {
+            case "Amex" -> number.length() == 15 ? null : "American Express card numbers have 15 digits.";
+            case "Mastercard" -> number.length() == 16 ? null : "Mastercard numbers have 16 digits.";
+            default -> (number.length() == 13 || number.length() == 16 || number.length() == 19) ? null
+                    : "Visa card numbers have 16 digits.";
+        };
+        if (lengthRule != null) return new Problem("cardNumber", lengthRule);
+        if (!passesLuhn()) return new Problem("cardNumber", "That card number is not valid - please check it.");
         String brand = brand();
-        if (brand == null) return "We accept Visa, Mastercard and American Express.";
+        if (brand == null) return new Problem("cardNumber", "We accept Visa, Mastercard and American Express.");
+
+        // Expiry
+        if (expiry.isEmpty()) return new Problem("expiry", "Enter the expiry date as MM/YY.");
         YearMonth exp = expiryMonth();
-        if (exp == null) return "Enter the expiry date as MM/YY.";
-        if (exp.isBefore(now)) return "This card has expired.";
-        if (exp.isAfter(now.plusYears(20))) return "Check the expiry date.";
+        if (exp == null) return new Problem("expiry", "Enter the expiry date as MM/YY (month 01-12).");
+        if (exp.isBefore(now)) return new Problem("expiry", "This card has expired.");
+        if (exp.isAfter(now.plusYears(20))) return new Problem("expiry", "Check the expiry date - it is too far in the future.");
+
+        // Security code
         int cvvLength = "Amex".equals(brand) ? 4 : 3;
-        if (!cvv.matches("^\\d{" + cvvLength + "}$")) return "Enter the " + cvvLength + "-digit security code (CVV).";
+        if (!cvv.matches("^\\d{" + cvvLength + "}$"))
+            return new Problem("cvv", "Enter the " + cvvLength + "-digit security code (CVV)"
+                    + ("Amex".equals(brand) ? " printed on the front of the card." : " on the back of the card."));
         return null;
     }
 
