@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Reserve rooms')}">
+    <title>Reserve rooms</title>
+</head>
+<body>
+
+<div th:replace="~{fragments/navbar :: navbar('bookings')}"></div>
+
+<main class="app-content container my-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-9">
+
+            <div class="d-flex align-items-center justify-content-between mb-4">
+                <div>
+                    <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb mb-1 small">
+                            <li class="breadcrumb-item"><a th:href="@{/hotels}" class="text-decoration-none text-muted">Hotels</a></li>
+                            <li class="breadcrumb-item"><a th:href="@{/hotels/{id}(id=${hotel.id})}" class="text-decoration-none text-muted" th:text="${hotel.name}">Hotel</a></li>
+                            <li class="breadcrumb-item active" aria-current="page">Reservation</li>
+                        </ol>
+                    </nav>
+                    <h2 class="h3 fw-bold mb-0">Complete your reservation</h2>
+                    <small class="text-muted"><i class="bi bi-geo-alt-fill text-danger"></i> <span th:text="${hotel.name + ', ' + hotel.location}">Hotel</span></small>
+                </div>
+                <a th:href="@{/hotels/{id}(id=${hotel.id})}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+                    <i class="bi bi-arrow-left me-1"></i> Back to hotel
+                </a>
+            </div>
+
+            <div th:replace="~{fragments/alerts :: alerts}"></div>
+
+            <div th:if="${#lists.isEmpty(rooms)}" class="luxe-card shadow-sm p-5 text-center">
+                <i class="bi bi-door-closed text-muted fs-1 d-block mb-3"></i>
+                <h4 class="fw-bold">No rooms available</h4>
+                <p class="text-muted">This property has no bookable rooms right now.</p>
+                <a th:href="@{/hotels}" class="btn btn-luxe-gold rounded-pill px-4 mt-2">Browse other hotels</a>
+            </div>
+
+            <form th:unless="${#lists.isEmpty(rooms)}" th:action="@{/bookings}" method="post" enctype="multipart/form-data" id="bookingForm">
+                <input type="hidden" name="hotelId" th:value="${hotel.id}" />
+
+                <!-- 1. Dates & guests -->
+                <div class="luxe-card shadow-sm mb-4">
+                    <div class="luxe-card-header dark py-3 px-4"><h5 class="mb-0 text-white fw-bold"><i class="bi bi-calendar-range text-warning me-2"></i>1. Dates &amp; guests</h5></div>
+                    <div class="luxe-card-body p-4">
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <label class="luxe-form-label" for="checkInDate">Check-in <span class="text-danger">*</span></label>
+                                <input id="checkInDate" type="date" name="checkInDate" class="form-control luxe-form-control" th:value="${checkIn}" th:min="${today}" required />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="luxe-form-label" for="checkOutDate">Check-out <span class="text-danger">*</span></label>
+                                <input id="checkOutDate" type="date" name="checkOutDate" class="form-control luxe-form-control" th:value="${checkOut}" th:min="${today}" required />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="luxe-form-label" for="adultsInput">Adults <span class="text-danger">*</span></label>
+                                <input id="adultsInput" type="number" name="adults" min="1" max="40" value="1" class="form-control luxe-form-control" required />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="luxe-form-label" for="childrenInput">Children</label>
+                                <input id="childrenInput" type="number" name="children" min="0" max="40" value="0" class="form-control luxe-form-control" required />
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-between flex-wrap gap-2 mt-3">
+                            <small class="text-muted">Changed the dates? <a href="#" id="recheckLink">Re-check availability</a> on the hotel page.</small>
+                            <small id="capacityNote" class="text-warning fw-semibold d-none"></small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Rooms -->
+                <div class="luxe-card shadow-sm mb-4">
+                    <div class="luxe-card-header dark py-3 px-4 d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0 text-white fw-bold"><i class="bi bi-door-open text-warning me-2"></i>2. Rooms</h5>
+                        <small class="text-white-50">Pick several rooms for a family or group</small>
+                    </div>
+                    <div class="luxe-card-body p-4">
+                        <div th:if="${freeRoomIds == null}" class="alert alert-info border-0 small py-2">
+                            <i class="bi bi-info-circle me-1"></i> Availability is confirmed for your dates when you submit.
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-md-6" th:each="r : ${rooms}">
+                                <label class="border rounded-3 p-3 d-flex gap-3 align-items-start w-100 h-100"
+                                       th:classappend="${freeRoomIds != null and !freeRoomIds.contains(r.id)} ? 'opacity-50 bg-light'"
+                                       style="cursor: pointer;">
+                                    <input type="checkbox" class="form-check-input mt-1 room-pick" name="roomIds" th:value="${r.id}"
+                                           th:checked="${selectedRoomIds.contains(r.id)}"
+                                           th:disabled="${freeRoomIds != null and !freeRoomIds.contains(r.id)}"
+                                           th:attr="data-price=${r.price},data-guests=${r.maxGuests}">
+                                    <img th:if="${r.coverImage != null}" th:src="@{${r.coverImage}}" alt="" class="rounded" style="width:72px;height:56px;object-fit:cover;">
+                                    <span class="flex-grow-1">
+                                        <span class="d-flex justify-content-between">
+                                            <strong th:text="${r.roomType}">Deluxe</strong>
+                                            <strong>$<span th:text="${#numbers.formatDecimal(r.price, 1, 2)}">100</span></strong>
+                                        </span>
+                                        <small class="text-muted d-block">
+                                            Room <span th:text="${r.roomNumber}">101</span> &bull; sleeps <span th:text="${r.maxGuests}">2</span> &bull; <span th:text="${r.bedSummary}">bed</span>
+                                        </small>
+                                        <small th:if="${freeRoomIds != null and !freeRoomIds.contains(r.id)}" class="text-danger fw-semibold">Booked for these dates</small>
+                                    </span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Offers -->
+                <div class="luxe-card shadow-sm mb-4">
+                    <div class="luxe-card-header dark py-3 px-4"><h5 class="mb-0 text-white fw-bold"><i class="bi bi-ticket-perforated text-warning me-2"></i>3. Offers <small class="text-white-50 fw-normal">(optional)</small></h5></div>
+                    <div class="luxe-card-body p-4">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="luxe-form-label" for="promoCode">Coupon code</label>
+                                <div class="input-group">
+                                    <input id="promoCode" type="text" name="promoCode" class="form-control luxe-form-control text-uppercase" placeholder="e.g. SAVE10" maxlength="40" />
+                                    <button class="btn btn-outline-dark" type="button" id="applyCoupon">Apply</button>
+                                </div>
+                                <div id="couponMsg" class="small mt-1"></div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="luxe-form-label" for="discountSelect">Standard discount</label>
+                                <select id="discountSelect" name="discountId" class="form-select luxe-form-control">
+                                    <option value="" data-percent="0">No standard discount</option>
+                                    <option th:each="d : ${activeDiscounts}" th:value="${d.id}" th:attr="data-percent=${d.discountPercentage}"
+                                            th:text="${(d.description != null ? d.description : 'Standard Discount') + ' - ' + d.discountPercentage + '% OFF'}"></option>
+                                </select>
+                                <div class="form-text">Coupons and discounts are not combined &mdash; the better one is applied.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. Payment & summary -->
+                <div class="luxe-card shadow-sm mb-4">
+                    <div class="luxe-card-header dark py-3 px-4"><h5 class="mb-0 text-white fw-bold"><i class="bi bi-receipt-cutoff text-warning me-2"></i>4. Payment</h5></div>
+                    <div class="luxe-card-body p-4">
+                        <div class="p-3 rounded-3 border border-warning-subtle bg-warning-subtle mb-4">
+                            <div class="d-flex justify-content-between small"><span>Rooms selected</span><span id="sRooms">0</span></div>
+                            <div class="d-flex justify-content-between small"><span>Nights</span><span id="sNights">0</span></div>
+                            <div class="d-flex justify-content-between small"><span>Price per night (all rooms)</span><span id="sPerNight">$0.00</span></div>
+                            <div class="d-flex justify-content-between small"><span>Subtotal</span><span id="sSubtotal">$0.00</span></div>
+                            <div class="d-flex justify-content-between small text-success"><span id="sDiscountLabel">Discount</span><span id="sDiscount">-$0.00</span></div>
+                            <hr class="my-2">
+                            <div class="d-flex justify-content-between align-items-center"><strong>Total</strong><span id="sTotal" class="fs-4 fw-bold">$0.00</span></div>
+                        </div>
+                        <label class="luxe-form-label mb-2">How would you like to pay?</label>
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-6">
+                                <input type="radio" class="btn-check" name="paymentMethod" value="CARD" id="payCard" checked>
+                                <label class="btn btn-outline-dark w-100 text-start p-3 h-100" for="payCard">
+                                    <i class="bi bi-credit-card-2-front fs-4 d-block mb-1"></i>
+                                    <strong>Pay online by card</strong>
+                                    <span class="badge rounded-pill ms-1" style="background: var(--grad-sunset); color: var(--lagoon-900);">Instant confirmation</span>
+                                    <small class="d-block mt-1">Visa, Mastercard or Amex &mdash; secure checkout.</small>
+                                </label>
+                            </div>
+                            <div class="col-md-6">
+                                <input type="radio" class="btn-check" name="paymentMethod" value="BANK_TRANSFER" id="payBank">
+                                <label class="btn btn-outline-dark w-100 text-start p-3 h-100" for="payBank">
+                                    <i class="bi bi-bank fs-4 d-block mb-1"></i>
+                                    <strong>Bank transfer</strong>
+                                    <small class="d-block mt-1">Upload your bank slip; the hotel confirms it when approving.</small>
+                                </label>
+                            </div>
+                        </div>
+                        <div id="bankFields" class="d-none">
+                            <label class="luxe-form-label" for="receiptFile">Payment receipt or bank slip <span class="text-muted fw-normal small">(optional)</span></label>
+                            <input type="file" id="receiptFile" name="receiptFile" class="form-control luxe-form-control" accept=".jpg,.jpeg,.png,.webp,.pdf" />
+                            <div class="form-text">JPG, PNG, WEBP or PDF up to 5 MB.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-5">
+                    <a th:href="@{/hotels/{id}(id=${hotel.id})}" class="btn btn-luxe-outline rounded-pill">Cancel</a>
+                    <button type="submit" class="btn btn-luxe-gold rounded-pill px-4" id="submitBtn">
+                        <i class="bi bi-lock-fill me-1"></i> <span id="submitLabel">Continue to secure payment</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</main>
+
+<div th:replace="~{fragments/footer :: footer}"></div>
+
+<script th:inline="javascript">
+    var HOTEL_ID = /*[[${hotel.id}]]*/ 0;
+    var COUPON_URL = /*[[@{/promotions/check-coupon}]]*/ '/promotions/check-coupon';
+    var HOTEL_URL = /*[[@{/hotels/{id}(id=${hotel.id})}]]*/ '/hotels/1';
+</script>
+<script th:inline="none">
+    (function () {
+        var form = document.getElementById('bookingForm');
+        if (!form) return;
+        var picks = document.querySelectorAll('.room-pick');
+        var checkIn = document.getElementById('checkInDate');
+        var checkOut = document.getElementById('checkOutDate');
+        var adults = document.getElementById('adultsInput');
+        var children = document.getElementById('childrenInput');
+        var promo = document.getElementById('promoCode');
+        var discount = document.getElementById('discountSelect');
+        var couponMsg = document.getElementById('couponMsg');
+        var couponRate = 0;
+
+        function $(id) { return document.getElementById(id); }
+        function money(n) { return '$' + n.toFixed(2); }
+        function num(el) { var n = parseInt(el.value, 10); return isNaN(n) || n < 0 ? 0 : n; }
+
+        function recalc() {
+            var rooms = 0, perNight = 0, sleeps = 0;
+            picks.forEach(function (p) {
+                if (p.checked && !p.disabled) {
+                    rooms++;
+                    perNight += parseFloat(p.getAttribute('data-price')) || 0;
+                    sleeps += parseInt(p.getAttribute('data-guests'), 10) || 0;
+                }
+            });
+            var nights = 0;
+            if (checkIn.value && checkOut.value) {
+                nights = Math.round((new Date(checkOut.value) - new Date(checkIn.value)) / 86400000);
+                if (nights < 0) nights = 0;
+            }
+            var opt = discount.options[discount.selectedIndex];
+            var dRate = (parseFloat(opt.getAttribute('data-percent')) || 0) / 100;
+            var rate = Math.max(couponRate, dRate);
+            var subtotal = perNight * nights;
+            $('sRooms').textContent = rooms;
+            $('sNights').textContent = nights;
+            $('sPerNight').textContent = money(perNight);
+            $('sSubtotal').textContent = money(subtotal);
+            $('sDiscount').textContent = '-' + money(subtotal * rate);
+            $('sDiscountLabel').textContent = rate > 0
+                ? (dRate > couponRate ? 'Standard discount (' : 'Coupon (') + Math.round(rate * 100) + '%)'
+                : 'Discount';
+            $('sTotal').textContent = money(subtotal - subtotal * rate);
+            $('submitBtn').disabled = rooms === 0;
+
+            var guests = num(adults) + num(children);
+            var note = $('capacityNote');
+            if (rooms > 0 && guests > sleeps) {
+                note.textContent = guests + ' guests but the selected rooms sleep ' + sleeps + ' - consider adding a room.';
+                note.classList.remove('d-none');
+            } else if (rooms > num(adults)) {
+                note.textContent = 'Each room needs at least one adult.';
+                note.classList.remove('d-none');
+            } else {
+                note.classList.add('d-none');
+            }
+        }
+
+        function checkCoupon() {
+            var code = promo.value.trim();
+            if (!code) { couponRate = 0; couponMsg.textContent = ''; recalc(); return; }
+            fetch(COUPON_URL + '?code=' + encodeURIComponent(code) + '&hotelId=' + HOTEL_ID)
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    couponRate = data.valid ? data.percent / 100 : 0;
+                    couponMsg.textContent = data.message;
+                    couponMsg.className = 'small mt-1 ' + (data.valid ? 'text-success' : 'text-danger');
+                    recalc();
+                })
+                .catch(function () { couponMsg.textContent = 'Could not check the coupon right now.'; });
+        }
+
+        $('applyCoupon').addEventListener('click', checkCoupon);
+        promo.addEventListener('change', checkCoupon);
+        $('recheckLink').addEventListener('click', function (e) {
+            e.preventDefault();
+            var q = (checkIn.value && checkOut.value) ? '?checkIn=' + checkIn.value + '&checkOut=' + checkOut.value
+                + '&guests=' + (num(adults) + num(children)) : '';
+            window.location = HOTEL_URL + q + '#rooms';
+        });
+        [checkIn, checkOut, adults, children, discount].forEach(function (el) {
+            el.addEventListener('input', recalc);
+            el.addEventListener('change', recalc);
+        });
+        picks.forEach(function (p) { p.addEventListener('change', recalc); });
+        document.querySelectorAll('input[name="paymentMethod"]').forEach(function (r) {
+            r.addEventListener('change', function () {
+                var bank = document.getElementById('payBank').checked;
+                document.getElementById('bankFields').classList.toggle('d-none', !bank);
+                document.getElementById('submitLabel').textContent = bank ? 'Submit booking request' : 'Continue to secure payment';
+            });
+        });
+        recalc();
+    })();
+</script>
+</body>
+</html>

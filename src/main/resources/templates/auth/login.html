@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Log in')}">
+    <title>Log in</title>
+</head>
+<body>
+
+<div th:replace="~{fragments/navbar :: navbar('login')}"></div>
+
+<main class="app-content container my-4 my-md-5">
+    <div class="auth-shell fade-up">
+        <div class="auth-photo">
+            <img th:src="@{/images/stays/infinity-pool-sunset.jpg}" alt="Infinity pool overlooking the ocean at sunset">
+            <div>
+                <span class="hero-eyebrow mb-3"><span class="dot"><i class="bi bi-sun"></i></span> Welcome back</span>
+                <h2 class="mt-3">Your next sunset is waiting.</h2>
+                <p class="text-white-50 mb-0">Log in to manage your bookings, reviews and trip plans.</p>
+            </div>
+        </div>
+
+        <div class="auth-form">
+            <h1 class="h2 mb-1">Log in</h1>
+            <p class="text-muted mb-4">Good to see you again.</p>
+
+            <div th:replace="~{fragments/alerts :: alerts}"></div>
+
+            <div th:if="${param.error != null and param.error[0] == 'suspended'}" class="alert alert-warning border-0 small">
+                <i class="bi bi-slash-circle me-1"></i> This account has been suspended. Please contact the administrator.
+            </div>
+            <div th:if="${param.error != null and param.error[0] != 'suspended'}" class="alert alert-danger border-0 small">
+                <i class="bi bi-exclamation-triangle me-1"></i> Incorrect username or password.
+            </div>
+            <div th:if="${param.logout}" class="alert alert-success border-0 small">
+                <i class="bi bi-check-circle me-1"></i> You have been logged out.
+            </div>
+
+            <form th:action="@{/login}" method="post">
+                <div class="mb-3">
+                    <label class="luxe-form-label" for="username"><i class="bi bi-person"></i> Username</label>
+                    <input type="text" id="username" name="username" class="form-control luxe-form-control" required autofocus autocomplete="username">
+                </div>
+                <div class="mb-2">
+                    <label class="luxe-form-label" for="password"><i class="bi bi-key"></i> Password</label>
+                    <input type="password" id="password" name="password" class="form-control luxe-form-control" required autocomplete="current-password">
+                </div>
+                <div class="text-end mb-4">
+                    <a th:href="@{/forgot-password}" class="small">Forgot password?</a>
+                </div>
+                <button type="submit" class="btn btn-luxe-gold w-100 py-2">
+                    <i class="bi bi-box-arrow-in-right"></i> Log in
+                </button>
+            </form>
+
+            <p class="text-center small text-muted mt-4 mb-0">
+                New here? <a th:href="@{/register}" class="fw-semibold">Create a free account</a>
+            </p>
+        </div>
+    </div>
+</main>
+
+<div th:replace="~{fragments/footer :: footer}"></div>
+
+</body>
+</html>
