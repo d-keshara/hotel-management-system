@@ -29,6 +29,7 @@ import java.io.IOException;
 import java.nio.file.*;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -94,7 +95,8 @@ public class BookingController {
     }
 
     @GetMapping
-    public String listBookings(Authentication authentication, Model model) {
+    public String listBookings(@RequestParam(value = "sort", defaultValue = "newest") String sort,
+                               Authentication authentication, Model model) {
         if (authentication == null) return "redirect:/login";
 
         if (isManager(authentication)) {
@@ -107,7 +109,9 @@ public class BookingController {
         }
         // Which rows get "Edit / Cancel" and "Review stay" buttons for the logged-in guest
         @SuppressWarnings("unchecked")
-        List<Booking> shown = (List<Booking>) model.getAttribute("bookings");
+        List<Booking> shown = sortBookings((List<Booking>) model.getAttribute("bookings"), sort);
+        model.addAttribute("bookings", shown);
+        model.addAttribute("sort", SORTS.contains(sort) ? sort : "newest");
         String me = authentication.getName();
         Set<Long> editable = new java.util.HashSet<>(), reviewable = new java.util.HashSet<>(), reviewed = new java.util.HashSet<>();
         Set<Long> payable = new java.util.HashSet<>();
@@ -154,6 +158,37 @@ public class BookingController {
         return roomService.getRoomsByHotelId(hotelId).stream()
                 .filter(r -> r.isAvailable() || (keepRoomId != null && keepRoomId.equals(r.getId())))
                 .collect(Collectors.toList());
+    }
+
+    private static final List<String> SORTS = List.of("newest", "upcoming", "oldest");
+
+    /**
+     * Orders the bookings list:
+     *   newest   - most recently made first (default, so new requests are at the top)
+     *   upcoming - stays still ahead sorted by check-in (soonest first), past stays after them
+     *   oldest   - first made first
+     * Bookings without a creation time fall back to their id, which grows with every new booking.
+     */
+    static List<Booking> sortBookings(List<Booking> bookings, String sort) {
+        Comparator<Booking> made = Comparator
+                .comparing(Booking::getCreatedAt, Comparator.nullsFirst(Comparator.naturalOrder()))
+                .thenComparing(Booking::getId, Comparator.nullsFirst(Comparator.naturalOrder()));
+        Comparator<Booking> order;
+        if ("oldest".equals(sort)) {
+            order = made;
+        } else if ("upcoming".equals(sort)) {
+            LocalDate today = LocalDate.now();
+            Comparator<Booking> pastLast = Comparator.comparing(
+                    (Booking b) -> b.getCheckOutDate() != null && b.getCheckOutDate().isBefore(today));
+            order = pastLast
+                    .thenComparing(Booking::getCheckInDate, Comparator.nullsLast(Comparator.naturalOrder()))
+                    .thenComparing(made.reversed());
+        } else {
+            order = made.reversed();
+        }
+        List<Booking> sorted = new ArrayList<>(bookings);
+        sorted.sort(order);
+        return sorted;
     }
 
     /**

@@ -2193,3 +2193,11 @@ a { text-underline-offset: 3px; }
 /* ---- Itinerary: the traveller's open change request ---- */
 .itin-ask { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.65rem 0.8rem; border-radius: 12px; font-size: 0.86rem; background: var(--brand-warning-light); color: #6B3A04; }
 .itin-ask > i { font-size: 1.1rem; color: var(--brand-warning); }
+
+/* ---- Bookings list: sort control ---- */
+.bk-sortbar { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.9rem; }
+.bk-sort { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.25rem; border-radius: var(--radius-full); background: #FFFFFF; border: 1px solid var(--border-light); box-shadow: var(--shadow-subtle); flex-wrap: wrap; }
+.bk-sort .small { padding-left: 0.6rem; }
+.bk-sort a { padding: 0.35rem 0.9rem; border-radius: var(--radius-full); font-size: 0.84rem; font-weight: 600; color: var(--text-secondary); text-decoration: none; transition: all var(--transition-fast); }
+.bk-sort a:hover { background: var(--lagoon-50); color: var(--lagoon-700); }
+.bk-sort a.on { background: var(--grad-lagoon); color: #FFFFFF; }

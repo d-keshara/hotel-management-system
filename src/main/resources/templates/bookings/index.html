@@ -117,6 +117,19 @@
     </div>
 
     <!-- BOOKINGS DATA TABLE -->
+    <!-- Sort: newest bookings first by default -->
+    <div class="bk-sortbar" th:unless="${#lists.isEmpty(bookings)}">
+        <span class="text-muted small">
+            <span th:text="${#lists.size(bookings) + (#lists.size(bookings) == 1 ? ' booking' : ' bookings')}">5 bookings</span>
+        </span>
+        <div class="bk-sort" role="group" aria-label="Sort bookings">
+            <span class="small text-muted me-1"><i class="bi bi-sort-down"></i> Sort by</span>
+            <a th:href="@{/bookings(sort='newest')}" th:classappend="${sort == 'newest'} ? 'on'">Newest booked</a>
+            <a th:href="@{/bookings(sort='upcoming')}" th:classappend="${sort == 'upcoming'} ? 'on'">Upcoming stays</a>
+            <a th:href="@{/bookings(sort='oldest')}" th:classappend="${sort == 'oldest'} ? 'on'">Oldest booked</a>
+        </div>
+    </div>
+
     <div class="luxe-table-container">
         <div class="table-responsive">
             <table class="luxe-table">

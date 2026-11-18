@@ -40,3 +40,47 @@ uploads/
 # local secrets (database password, encryption key)
 src/main/resources/secrets.properties
 secrets.properties
+
+### Environment / secret files ###
+.env
+.env.*
+!.env.example
+*.secret
+application-local.properties
+application-*.local.properties
+!secrets.properties.example
+
+### Keys and certificates ###
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.truststore
+*.pem
+*.key
+*.crt
+*.cer
+id_rsa*
+.cloudflared/
+cert.pem
+
+### Logs and local databases ###
+*.log
+logs/
+*.db
+*.sqlite
+*.h2.db
+*.mv.db
+*.trace.db
+*.sql.gz
+dump*.sql
+
+### Archives / backups ###
+*.zip
+*.bak
+*.tmp
+
+### OS files ###
+.DS_Store
+Thumbs.db
+desktop.ini
